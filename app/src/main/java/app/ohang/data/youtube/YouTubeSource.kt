@@ -51,10 +51,12 @@ interface MixSource {
     suspend fun radio(trackId: String): List<Track>
     suspend fun playlists(query: String): List<RemotePlaylist>
     suspend fun playlistTracks(id: String): List<Track>
+    /** Без обычных видео; [enough]: сколько официальных записей хватит, чтобы не добирать чужими загрузками. */
+    suspend fun onlyMusic(tracks: List<Track>, enough: Int): List<Track>
 }
 
 /** Всё, что не требует аккаунта: поиск, потоки, публичные плейлисты, радио. */
-class YouTubeSource(downloader: Downloader) : MixSource {
+class YouTubeSource(downloader: Downloader, private val music: MusicCheck) : MixSource {
     private val yt = ServiceList.YouTube
     private val streams = ConcurrentHashMap<String, List<AudioStream>>()
     private val expiry = ConcurrentHashMap<String, Long>()
@@ -69,7 +71,7 @@ class YouTubeSource(downloader: Downloader) : MixSource {
         // Поиск песен идёт через YouTube Music, который открыт не во всех странах.
         val songs = runCatching { searchOnce(query, filter.key) }
         songs.getOrNull()?.takeIf { it.tracks.isNotEmpty() }?.let { return it }
-        return searchOnce(query, SearchFilter.VIDEOS.key).copy(fellBackToVideos = true)
+        return songsOnly(searchOnce(query, SearchFilter.VIDEOS.key).copy(fellBackToVideos = true))
     }
 
     private suspend fun searchOnce(query: String, filterKey: String): SearchPage = io {
@@ -78,10 +80,21 @@ class YouTubeSource(downloader: Downloader) : MixSource {
         page(info.relatedItems, handler, info.nextPage)
     }
 
-    suspend fun more(page: SearchPage): SearchPage = io {
-        val items: ListExtractor.InfoItemsPage<InfoItem> = SearchInfo.getMoreItems(yt, page.handler, page.next)
-        page(items.items, page.handler, items.nextPage)
+    /** Искали песни, а нашлись видео: обычные ролики убираем. Если ничего не останется, лучше показать всё. */
+    private suspend fun songsOnly(page: SearchPage): SearchPage {
+        val songs = music.only(page.tracks, enough = Int.MAX_VALUE)
+        return if (songs.isEmpty()) page else page.copy(tracks = songs)
     }
+
+    suspend fun more(page: SearchPage): SearchPage {
+        val next = io {
+            val items: ListExtractor.InfoItemsPage<InfoItem> = SearchInfo.getMoreItems(yt, page.handler, page.next)
+            page(items.items, page.handler, items.nextPage)
+        }
+        return if (page.fellBackToVideos) next.copy(tracks = music.only(next.tracks, enough = Int.MAX_VALUE), fellBackToVideos = true) else next
+    }
+
+    override suspend fun onlyMusic(tracks: List<Track>, enough: Int): List<Track> = music.only(tracks, enough)
 
     suspend fun suggestions(query: String): List<String> = io { yt.suggestionExtractor.suggestionList(query) }
 
@@ -103,12 +116,19 @@ class YouTubeSource(downloader: Downloader) : MixSource {
     override suspend fun playlists(query: String): List<RemotePlaylist> = search(query, SearchFilter.PLAYLISTS).playlists
 
     /** Для микса хватает первой страницы: это до 100 треков одним запросом. */
-    override suspend fun playlistTracks(id: String): List<Track> = playlist(id, maxTracks = 1).tracks
+    override suspend fun playlistTracks(id: String): List<Track> = music.only(playlist(id, maxTracks = 1).tracks)
 
     /** Бесконечный микс YouTube на основе трека. */
-    override suspend fun radio(trackId: String): List<Track> = io {
-        val info = PlaylistInfo.getInfo(yt, "https://www.youtube.com/watch?v=$trackId&list=RD$trackId")
-        info.relatedItems.mapNotNull(::toTrack).filter { it.id != trackId && it.durationSec in 30..900 }
+    override suspend fun radio(trackId: String): List<Track> {
+        val mix = try {
+            io {
+                val info = PlaylistInfo.getInfo(yt, "https://www.youtube.com/watch?v=$trackId&list=RD$trackId")
+                info.relatedItems.mapNotNull(::toTrack).filter { it.id != trackId && it.durationSec in 30..900 }
+            }
+        } catch (_: TrackUnavailableException) {
+            emptyList() // На обычные видео YouTube миксов не составляет.
+        }
+        return music.only(mix)
     }
 
     /** Блокирующий вызов: его дёргает поток загрузки ExoPlayer. */
@@ -171,10 +191,12 @@ class YouTubeSource(downloader: Downloader) : MixSource {
         // Трансляции не скачать и не перемотать, в музыкальной библиотеке им не место.
         if (item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM) return null
         val id = runCatching { yt.streamLHFactory.getId(item.url) }.getOrNull() ?: return null
+        val channel = item.uploaderName.orEmpty()
+        if (channel.endsWith(" - Topic") || channel.endsWith("VEVO")) music.markMusic(id)
         return Track(
             id = id,
             title = item.name,
-            artist = item.uploaderName.orEmpty().removeSuffix(" - Topic"),
+            artist = channel.removeSuffix(" - Topic"),
             durationSec = item.duration.coerceAtLeast(0),
             thumbUrl = item.thumbnails.maxByOrNull { it.width }?.url,
         )

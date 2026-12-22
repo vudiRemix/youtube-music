@@ -191,7 +191,7 @@ private fun Results(result: SearchPage, model: SearchViewModel, onPlaylist: (Rem
         if (result.fellBackToVideos) {
             item {
                 Text(
-                    "Поиск по песням сейчас недоступен, показаны видео",
+                    "Поиск по песням сейчас недоступен, показаны видео с музыкой",
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -13,6 +13,7 @@ import app.ohang.data.download.Downloads
 import app.ohang.data.settings.SettingsStore
 import app.ohang.data.sync.LibrarySync
 import app.ohang.data.sync.SyncWorker
+import app.ohang.data.youtube.MusicCheck
 import app.ohang.data.youtube.NewPipeDownloader
 import app.ohang.data.youtube.YouTubeSource
 import app.ohang.playback.Mixes
@@ -39,7 +40,7 @@ class Graph(private val context: Context) {
 
     val dao: LibraryDao by lazy { LibraryDb.open(context).library() }
     val settings = SettingsStore(context, scope)
-    val youtube by lazy { YouTubeSource(NewPipeDownloader(http)) }
+    val youtube by lazy { YouTubeSource(NewPipeDownloader(http), MusicCheck(http)) }
     val api by lazy { InnerTube(http, WebViewCookieStore()) }
     val downloads by lazy { Downloads(context, dao, http) }
     val sync by lazy { LibrarySync(api, dao, onResult = settings::setSyncResult) }

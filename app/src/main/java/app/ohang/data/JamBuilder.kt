@@ -3,6 +3,7 @@ package app.ohang.data
 import app.ohang.data.db.LibraryDao
 import app.ohang.data.db.Track
 import app.ohang.data.youtube.MixSource
+import app.ohang.data.youtube.MusicCheck
 import app.ohang.data.youtube.UserFacingException
 import java.io.IOException
 import kotlin.random.Random
@@ -37,17 +38,20 @@ class JamBuilder(
     private val random: Random = Random.Default,
 ) {
     suspend fun build(mood: Mood?): List<Track> = coroutineScope {
-        val liked = dao.likedTracks().first()
-        val top = dao.topTracks(30).first()
-        val recent = dao.recentTracks(30).first()
-        val known = (liked + top + recent).distinctBy { it.id }
+        val allLiked = dao.likedTracks().first().shuffled(random).take(LIKED)
+        val allTop = dao.topTracks(30).first()
+        val allRecent = dao.recentTracks(30).first()
+        // В истории бывают и обычные видео: похожее на них в джеме не нужно.
+        val known = source.onlyMusic((allLiked + allTop + allRecent).distinctBy { it.id }, enough = Int.MAX_VALUE)
+        val music = known.mapTo(HashSet()) { it.id }
+        val (liked, top, recent) = listOf(allLiked, allTop, allRecent).map { list -> list.filter { it.id in music } }
 
         val parts: List<Deferred<Result<List<Track>>>> = when {
             mood == null && known.isEmpty() -> POPULAR.map { async { attempt { collection(it, choices = 4) } } }
             mood == null -> {
                 val seeds = (liked.shuffled(random).take(2) + top.shuffled(random).take(1) + recent.shuffled(random).take(1) + known.shuffled(random))
                     .distinctBy { it.id }.take(PARTS)
-                seeds.map { seed -> async { attempt { listOf(seed) + source.radio(seed.id).filterNot { NOT_A_SONG.containsMatchIn(it.title) } } } }
+                seeds.map { seed -> async { attempt { listOf(seed) + source.radio(seed.id).filterNot { MusicCheck.NOT_A_SONG.containsMatchIn(it.title) } } } }
             }
             else -> {
                 // Кого слушают чаще, тот чаще и попадёт в выборку: повторы убираем после перемешивания.
@@ -76,7 +80,7 @@ class JamBuilder(
         val candidates = aboutArtist.ifEmpty { suitable }.take(choices).shuffled(random)
         var best = emptyList<Track>()
         for (playlist in candidates.take(MAX_TRIES)) {
-            val tracks = source.playlistTracks(playlist.id).filter { it.durationSec in 60..600 && !NOT_A_SONG.containsMatchIn(it.title) }
+            val tracks = source.playlistTracks(playlist.id).filter { it.durationSec in 60..600 && !MusicCheck.NOT_A_SONG.containsMatchIn(it.title) }
             if (tracks.size > best.size) best = tracks
             if (best.size >= ENOUGH) break
         }
@@ -112,18 +116,13 @@ class JamBuilder(
 
     companion object {
         const val PARTS = 4
+        private const val LIKED = 60
         const val SIZE = 40
         const val PER_ARTIST = 4
         const val MIN_SIZE = 25
         private const val ENOUGH = 10
         private const val MAX_TRIES = 3
         private val POPULAR = listOf("top hits this week", "популярные песни сейчас")
-        /** Что люди кладут в подборки вместе с песнями: караоке, мэшапы, съёмки из зала, шутки. */
-        private val NOT_A_SONG = Regex(
-            "karaoke|караоке|interview|интервью|mashup|мэшап|reaction|реакция|prank|пранк|tutorial|slowed|sped up|nightcore|8d audio|" +
-                "trailer|трейлер|full album|\\bbut (it'?s|you'?re|make it)\\b|\\(live|\\[live|\\blive (at|in|from|on|version|performance)\\b|\\blive$|\\btour\\b",
-            RegexOption.IGNORE_CASE,
-        )
         private val SEPARATORS = Regex(",| & | x | feat\\.? | ft\\.? ", RegexOption.IGNORE_CASE)
 
         /** «ARJN, KDS, FIFTY4» → «ARJN»: по полному списку имён подборок не найти. */

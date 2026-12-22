@@ -47,6 +47,8 @@ class JamTest {
         override suspend fun radio(trackId: String) = radio.invoke(trackId.also(seeds::add))
         override suspend fun playlists(query: String) = lists(query.also(queries::add))
         override suspend fun playlistTracks(id: String) = tracks(id)
+        override suspend fun onlyMusic(tracks: List<Track>, enough: Int) = tracks.filter { it.id !in videos }
+        var videos = emptySet<String>()
     }
 
     private val source = FakeSource()
@@ -68,6 +70,17 @@ class JamTest {
         assertEquals(JamBuilder.SIZE, jam.size)
         assertTrue(jam.any { it.id == "w1" } && jam.any { it.id == "m1" })
         assertEquals(jam.size, jam.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun `ordinary videos from the history are not a seed`() {
+        like(weeknd, Track("v1", "Ironmouse Acting SUS to Connor", "VCubed", 182))
+        source.videos = setOf("v1")
+        val jam = build(null)
+        assertEquals(setOf("w1"), source.seeds.toSet())
+        assertTrue(jam.none { it.id == "v1" })
+        build(Mood.SAD)
+        assertTrue(source.queries.none { "VCubed" in it })
     }
 
     @Test

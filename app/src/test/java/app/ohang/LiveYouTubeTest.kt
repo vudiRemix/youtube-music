@@ -8,6 +8,7 @@ import app.ohang.data.db.LibraryDb
 import app.ohang.data.db.Track
 import app.ohang.data.download.Downloads
 import app.ohang.data.youtube.AudioQuality
+import app.ohang.data.youtube.MusicCheck
 import app.ohang.data.youtube.NewPipeDownloader
 import app.ohang.data.youtube.SearchFilter
 import app.ohang.data.youtube.YouTubeSource
@@ -28,7 +29,7 @@ import org.robolectric.annotation.Config
 class LiveYouTubeTest {
     private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val http = OkHttpClient()
-    private val youtube by lazy { YouTubeSource(NewPipeDownloader(http)) }
+    private val youtube by lazy { YouTubeSource(NewPipeDownloader(http), MusicCheck(http)) }
 
     @Before
     fun onlyOnDemand() = assumeTrue(System.getProperty("live") == "true")
@@ -53,6 +54,21 @@ class LiveYouTubeTest {
         val radio = youtube.radio("dQw4w9WgXcQ")
         println("LIVE радио: ${radio.size}, пример: ${radio.firstOrNull()}")
         assertTrue(radio.size > 5)
+    }
+
+    /** Ролики взяты из поиска по «ironmouse», «minecraft», «кино цой» и «the weeknd». */
+    @Test
+    fun `tells music from ordinary videos`() = runBlocking {
+        val talk = listOf(
+            Track("ZUjwVwAvA1k", "Ironmouse Acting SUS to Connor", "VCubed", 182), Track("w9dnLbVUKFE", "Ноутбук с ВОДЯНКОЙ — гениально или маркетинговый бред", "Не шарю!", 500),
+            Track("vbxa9nJEpDY", "Our Adventure Begins. | Let's Play Minecraft E1", "Beanin", 550), Track("3I8j5wY_Lzg", "Ставка на любовь", "ВСЕ РЕАЛИТИ", 400),
+        )
+        val songs = listOf(
+            Track("4NRXx6U8ABQ", "The Weeknd - Blinding Lights (Official Video)", "The Weeknd", 262), Track("xtxjm7ciwmc", "Группа крови", "Группа КИНО", 285),
+            Track("z5y8Clp_TdE", "KALYANI (with Shreya Ghoshal)", "Universal Music India", 200), Track("tY0F02Ekw2s", "MONA — Воин и дракон (Official Music Video)", "RAAVA MUSIC", 220),
+        )
+        assertEquals(songs, MusicCheck(http).only((talk + songs)))
+        assertEquals(emptyList<Track>(), youtube.radio("ZUjwVwAvA1k"))
     }
 
     @Test
