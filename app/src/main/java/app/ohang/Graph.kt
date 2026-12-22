@@ -1,6 +1,7 @@
 package app.ohang
 
 import android.content.Context
+import app.ohang.data.JamBuilder
 import app.ohang.data.Library
 import app.ohang.data.account.InnerTube
 import app.ohang.data.account.WebViewCookieStore
@@ -14,6 +15,7 @@ import app.ohang.data.sync.LibrarySync
 import app.ohang.data.sync.SyncWorker
 import app.ohang.data.youtube.NewPipeDownloader
 import app.ohang.data.youtube.YouTubeSource
+import app.ohang.playback.Mixes
 import app.ohang.playback.PlayerConnection
 import app.ohang.playback.QueueStore
 import app.ohang.playback.TrackSources
@@ -45,6 +47,7 @@ class Graph(private val context: Context) {
     val trackSources by lazy { TrackSources(context, http, youtube, downloads) { settings.state.value.quality } }
     val queueStore by lazy { QueueStore(context) }
     val player by lazy { PlayerConnection(context, scope) }
+    val mixes by lazy { Mixes(JamBuilder(dao, youtube), youtube, player, settings, scope, ::showMessage) }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 

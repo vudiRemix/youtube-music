@@ -17,6 +17,10 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Сколько похожих треков добавляется за раз. */
+const val RADIO_SIZE = 25
 
 data class PlayerState(
     val current: Track? = null,
@@ -27,7 +31,12 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeat: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
-)
+    /** Треки, которые добавил режим похожих. */
+    val similarIds: Set<String> = emptySet(),
+) {
+    /** Впереди в очереди есть похожие, то есть режим сейчас работает. */
+    val similarAhead: Boolean get() = queue.drop(index + 1).any { it.id in similarIds }
+}
 
 /** Пульт от [PlaybackService] для экранов приложения. */
 class PlayerConnection(private val context: Context, private val scope: CoroutineScope) {
@@ -53,7 +62,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         if (tracks.isEmpty()) return@command
         it.shuffleModeEnabled = shuffle
         val start = if (shuffle) tracks.indices.random() else index
-        it.setMediaItems(tracks.map(Track::toMediaItem), start, 0)
+        it.setMediaItems(tracks.map { track -> track.toMediaItem() }, start, 0)
         it.prepare()
         it.play()
     }
@@ -65,7 +74,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     fun enqueue(tracks: List<Track>) = command {
         if (it.mediaItemCount == 0) return@command play(tracks)
-        it.addMediaItems(tracks.map(Track::toMediaItem))
+        it.addMediaItems(tracks.map { track -> track.toMediaItem() })
     }
 
     fun toggle() = command {
@@ -80,6 +89,26 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     fun previous() = command { it.seekToPrevious(); it.resume() }
 
     fun jumpTo(index: Int) = command { it.seekToDefaultPosition(index); it.resume(); it.play() }
+
+    /** Ставит похожие сразу за текущим треком. Остальная очередь остаётся после них. Возвращает, сколько добавлено. */
+    suspend fun insertSimilar(tracks: List<Track>): Int = withContext(Dispatchers.Main) {
+        val player = connected()
+        if (player.mediaItemCount == 0) return@withContext 0
+        val queued = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }.toSet()
+        val fresh = tracks.filter { it.id !in queued }.take(RADIO_SIZE)
+        if (fresh.isNotEmpty()) {
+            // С перемешиванием или повтором до похожих дело не дошло бы.
+            player.shuffleModeEnabled = false
+            player.repeatMode = Player.REPEAT_MODE_OFF
+            player.addMediaItems(player.currentMediaItemIndex + 1, fresh.map { it.toMediaItem(similar = true) })
+        }
+        fresh.size
+    }
+
+    /** Убирает впереди всё, что добавил режим похожих. */
+    fun dropSimilar() = command {
+        for (i in it.mediaItemCount - 1 downTo it.currentMediaItemIndex + 1) if (it.getMediaItemAt(i).isSimilar) it.removeMediaItem(i)
+    }
 
     fun remove(index: Int) = command { it.removeMediaItem(index) }
 
@@ -135,16 +164,17 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     }
 
     private fun publish(player: MediaController, queueChanged: Boolean) {
-        val queue = if (queueChanged) List(player.mediaItemCount) { player.getMediaItemAt(it).toTrack() } else _state.value.queue
+        val items = if (queueChanged) List(player.mediaItemCount) { player.getMediaItemAt(it) } else null
         _state.value = PlayerState(
             current = player.currentMediaItem?.toTrack(),
-            queue = queue,
+            queue = items?.map { it.toTrack() } ?: _state.value.queue,
             index = player.currentMediaItemIndex,
             playing = player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED,
             loading = player.playbackState == Player.STATE_BUFFERING,
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,
             hasNext = player.hasNextMediaItem(),
+            similarIds = items?.filter { it.isSimilar }?.map { it.mediaId }?.toSet() ?: _state.value.similarIds,
         )
     }
 }

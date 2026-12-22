@@ -2,7 +2,10 @@ package app.ohang
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.ohang.data.JamBuilder
+import app.ohang.data.Mood
 import app.ohang.data.db.LibraryDb
+import app.ohang.data.db.Track
 import app.ohang.data.download.Downloads
 import app.ohang.data.youtube.AudioQuality
 import app.ohang.data.youtube.NewPipeDownloader
@@ -50,6 +53,21 @@ class LiveYouTubeTest {
         val radio = youtube.radio("dQw4w9WgXcQ")
         println("LIVE радио: ${radio.size}, пример: ${radio.firstOrNull()}")
         assertTrue(radio.size > 5)
+    }
+
+    @Test
+    fun `builds jams for a taste and a mood`() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, LibraryDb::class.java).allowMainThreadQueries().build()
+        val dao = db.library()
+        val tracks = listOf(Track("4NRXx6U8ABQ", "Blinding Lights", "The Weeknd", 262), Track("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley", 213))
+        dao.upsertTracks(tracks)
+        tracks.forEachIndexed { i, t -> dao.setLiked(t, true, i.toLong()) }
+        for (mood in listOf(null) + Mood.entries) {
+            val jam = JamBuilder(dao, youtube).build(mood)
+            println("LIVE джем ${mood?.label ?: "по вкусу"}: ${jam.size}; " + jam.take(8).joinToString { "${it.artist} - ${it.title}" })
+            assertTrue("$mood: ${jam.size}", jam.size >= 15)
+        }
+        db.close()
     }
 
     @Test

@@ -29,6 +29,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -61,9 +64,14 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         graph.queueStore.load()?.let { saved ->
-            player.setMediaItems(saved.tracks.map { it.toMediaItem() }, saved.index, saved.positionMs)
+            player.setMediaItems(saved.mediaItems(), saved.index, saved.positionMs)
         }
-        player.addListener(PlayerEvents())
+        val events = PlayerEvents()
+        player.addListener(events)
+        scope.launch {
+            // Режим похожих включили на последнем треке: подхватываем сразу, а не на следующем.
+            graph.settings.state.map { it.autoplay }.distinctUntilChanged().drop(1).collect { if (it) events.extendQueue() }
+        }
         session = MediaSession.Builder(this, player)
             .setCallback(SessionCallback())
             .setSessionActivity(
@@ -89,9 +97,16 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun saveQueue() {
-        if (player.mediaItemCount == 0) return
-        val tracks = List(player.mediaItemCount) { player.getMediaItemAt(it).toTrack() }
-        graph.queueStore.save(QueueStore.Snapshot(tracks, player.currentMediaItemIndex, player.currentPosition))
+        snapshot()?.let(graph.queueStore::save)
+    }
+
+    private fun snapshot(): QueueStore.Snapshot? {
+        val items = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        if (items.isEmpty()) return null
+        return QueueStore.Snapshot(
+            items.map { it.toTrack() }, player.currentMediaItemIndex, player.currentPosition,
+            items.filter { it.isSimilar }.map { it.mediaId }.toSet(),
+        )
     }
 
     private inner class SessionCallback : MediaSession.Callback {
@@ -113,9 +128,7 @@ class PlaybackService : MediaSessionService() {
             val saved = graph.queueStore.load()
                 ?: return Futures.immediateFailedFuture(UnsupportedOperationException("Очередь пуста"))
             return Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(
-                    saved.tracks.map { it.toMediaItem() }, saved.index, saved.positionMs,
-                ),
+                MediaSession.MediaItemsWithStartPosition(saved.mediaItems(), saved.index, saved.positionMs),
             )
         }
     }
@@ -176,7 +189,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         /** Очередь кончается: добавляем похожие треки, как радио. */
-        private fun extendQueue() {
+        fun extendQueue() {
             if (radioJob?.isActive == true || !player.playWhenReady || player.hasNextMediaItem()) return
             if (!graph.settings.state.value.autoplay || player.repeatMode != Player.REPEAT_MODE_OFF) return
             val seed = player.currentMediaItem?.mediaId ?: return
@@ -187,8 +200,9 @@ class PlaybackService : MediaSessionService() {
                     return@launch
                 }
                 val queued = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }.toSet()
-                if (seed !in queued) return@launch
-                player.addMediaItems(similar.filter { it.id !in queued }.take(RADIO_SIZE).map { it.toMediaItem() })
+                // Пока ждали ответ, очередь могли сменить, а режим выключить.
+                if (seed !in queued || !graph.settings.state.value.autoplay) return@launch
+                player.addMediaItems(similar.filter { it.id !in queued }.take(RADIO_SIZE).map { it.toMediaItem(similar = true) })
             }
         }
 
@@ -196,9 +210,7 @@ class PlaybackService : MediaSessionService() {
             saveJob?.cancel()
             saveJob = scope.launch {
                 delay(1000)
-                val tracks = List(player.mediaItemCount) { player.getMediaItemAt(it).toTrack() }
-                if (tracks.isEmpty()) return@launch
-                val snapshot = QueueStore.Snapshot(tracks, player.currentMediaItemIndex, player.currentPosition)
+                val snapshot = snapshot() ?: return@launch
                 withContext(Dispatchers.IO) { graph.queueStore.save(snapshot) }
             }
         }
@@ -207,6 +219,5 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val HISTORY_AFTER_MS = 15_000L
         const val MAX_FAILURES = 4
-        const val RADIO_SIZE = 25
     }
 }

@@ -65,7 +65,7 @@ fun AppIcon(@DrawableRes id: Int, description: String?, modifier: Modifier = Mod
     Icon(painterResource(id), description, modifier, tint)
 
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, fallbackUrl: String? = null, corner: Dp = 6.dp) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, fallbackUrl: String? = null, corner: Dp = 10.dp) {
     var failed by remember(url) { mutableStateOf(false) }
     Box(
         modifier.clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -138,7 +138,7 @@ private fun DownloadMark(download: Download?) {
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(
     text,
-    modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
     style = MaterialTheme.typography.titleLarge,
 )
 

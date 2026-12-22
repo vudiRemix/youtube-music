@@ -14,6 +14,7 @@ import app.ohang.data.youtube.userMessage
 import app.ohang.playback.ChunkedDataSource
 import app.ohang.playback.QueueStore
 import app.ohang.playback.TrackUri
+import app.ohang.playback.isSimilar
 import app.ohang.playback.toMediaItem
 import app.ohang.playback.toTrack
 import app.ohang.ui.components.formatTime
@@ -82,6 +83,14 @@ class PlaybackPartsTest {
         assertNull(store.load())
         store.save(QueueStore.Snapshot(listOf(track), 0, 5000))
         assertEquals(QueueStore.Snapshot(listOf(track), 0, 5000), store.load())
+        val withSimilar = QueueStore.Snapshot(listOf(track, track.copy(id = "похожий")), 0, 5000, setOf("похожий"))
+        store.save(withSimilar)
+        assertEquals(withSimilar, store.load())
+        assertEquals(listOf(false, true), withSimilar.mediaItems().map { it.isSimilar })
+        // Очередь, сохранённая версией 1.0.0: пометки о похожих в ней нет.
+        File(context.filesDir, "queue.json")
+            .writeText("""{"items":[{"id":"id","title":"t","artist":"a","duration":1,"thumb":null}],"index":0,"positionMs":7}""")
+        assertEquals(emptySet<String>(), store.load()!!.similarIds)
         File(context.filesDir, "queue.json").writeText("мусор")
         assertNull(store.load())
     }

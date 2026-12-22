@@ -18,11 +18,14 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,9 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -60,6 +63,7 @@ import app.ohang.ui.components.LocalGraph
 import app.ohang.ui.components.LocalOpenMenu
 import app.ohang.ui.components.LocalTrackMarks
 import app.ohang.ui.components.formatTime
+import app.ohang.ui.components.rememberCoverColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,8 +91,16 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit) {
     val player = LocalGraph.current.player
     val track = state.current ?: return
     val position = rememberPosition(player, state)
-    Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClickLabel = "Открыть плеер", onClick = onOpen)) {
-        Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val scheme = MaterialTheme.colorScheme
+    val backdrop = rememberCoverColor(track.thumb, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
+    Column(
+        Modifier
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(backdrop)
+            .clickable(onClickLabel = "Открыть плеер", onClick = onOpen),
+    ) {
+        Row(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(track.thumb, Modifier.size(44.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
@@ -105,6 +117,7 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit) {
         LinearProgressIndicator(
             progress = { (position.toFloat() / player.lengthOf(track)).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(2.dp),
+            trackColor = scheme.onSurface.copy(alpha = 0.12f),
             drawStopIndicator = {},
         )
     }
@@ -120,11 +133,13 @@ fun PlayerScreen(state: PlayerState, onClose: () -> Unit) {
     val track = state.current ?: return
     var showQueue by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme
+    val mix by graph.mixes.state.collectAsStateWithLifecycle()
+    val backdrop = rememberCoverColor(track.thumb, accent.secondaryContainer, accent.onSurfaceVariant)
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(accent.secondaryContainer, accent.background)))
+            .background(Brush.verticalGradient(listOf(backdrop, accent.background)))
             // Касания не проваливаются на экран под плеером.
             .pointerInput(Unit) {
                 var dragged = 0f
@@ -143,13 +158,13 @@ fun PlayerScreen(state: PlayerState, onClose: () -> Unit) {
             IconButton(onClick = { openMenu(track, null) }) { AppIcon(R.drawable.ic_more, "Действия с треком") }
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            Artwork(track.artwork, Modifier.aspectRatio(1f), fallbackUrl = track.thumb, corner = 14.dp)
+            Artwork(track.artwork, Modifier.aspectRatio(1f), fallbackUrl = track.thumb, corner = 24.dp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = accent.onSurfaceVariant)
             }
@@ -195,7 +210,7 @@ fun PlayerScreen(state: PlayerState, onClose: () -> Unit) {
                 )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             val saved = marks.downloads[track.id]?.status
             IconButton(
                 onClick = { graph.scope.launch { graph.download(listOf(track)) } },
@@ -207,10 +222,32 @@ fun PlayerScreen(state: PlayerState, onClose: () -> Unit) {
                     else -> AppIcon(R.drawable.ic_download, "Скачать")
                 }
             }
+            SimilarChip(on = state.similarAhead, loading = mix.similarLoading, onChange = graph.mixes::setSimilar)
             IconButton(onClick = { showQueue = true }) { AppIcon(R.drawable.ic_queue, "Очередь") }
         }
     }
     if (showQueue) ModalBottomSheet(onDismissRequest = { showQueue = false }) { Queue(state) }
+}
+
+/** Режим похожих. Горит, когда похожие треки уже стоят впереди в очереди. */
+@Composable
+private fun SimilarChip(on: Boolean, loading: Boolean, onChange: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = on,
+        onClick = { onChange(!on) },
+        enabled = !loading,
+        label = { Text(if (loading) "Ищу похожие…" else "Похожие треки") },
+        leadingIcon = {
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else AppIcon(R.drawable.ic_radio, null, Modifier.size(18.dp), if (on) scheme.onPrimary else scheme.onSurface)
+        },
+        modifier = Modifier.height(40.dp),
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            labelColor = scheme.onSurface, selectedContainerColor = scheme.primary, selectedLabelColor = scheme.onPrimary,
+        ),
+    )
 }
 
 @Composable
@@ -261,13 +298,22 @@ private fun SleepTimerButton(player: PlayerConnection) {
 }
 
 @Composable
-private fun Queue(state: PlayerState) {
+internal fun Queue(state: PlayerState) {
     val player = LocalGraph.current.player
     val list = rememberLazyListState(initialFirstVisibleItemIndex = state.index)
     Text("Очередь", Modifier.padding(start = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
     LazyColumn(state = list) {
         itemsIndexed(state.queue) { index, track ->
             val current = index == state.index
+            val similar = track.id in state.similarIds
+            // Граница между своей очередью и тем, что добавил режим похожих.
+            if (index > state.index && similar != (state.queue[index - 1].id in state.similarIds)) {
+                Text(
+                    if (similar) "Похожие треки" else "Дальше по очереди",
+                    Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().clickable { player.jumpTo(index) }.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

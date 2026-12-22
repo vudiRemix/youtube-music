@@ -108,6 +108,18 @@ class BackgroundPlaybackTest {
         waitFor("очередь на диске", 60_000) { graph.queueStore.load()?.index == 1 }
         assertEquals(tracks, graph.queueStore.load()!!.tracks)
 
+        // Режим похожих: встают сразу за текущим, по выключению уходят, своя очередь цела.
+        graph.player.jumpTo(0)
+        waitFor("снова первый трек") { graph.player.state.value.current?.id == "testA" }
+        val similar = listOf(Track("simC", "Похожий", "Тест", 60), tracks[1])
+        assertEquals("то, что уже в очереди, второй раз не добавляется", 1, runBlocking { graph.player.insertSimilar(similar) })
+        waitFor("похожий в очереди") { graph.player.state.value.queue.map { it.id } == listOf("testA", "simC", "testB") }
+        assertTrue(onMain { graph.player.state.value.similarAhead })
+        waitFor("пометка на диске", 60_000) { graph.queueStore.load()?.similarIds == setOf("simC") }
+        graph.player.dropSimilar()
+        waitFor("похожие убраны") { graph.player.state.value.queue.map { it.id } == listOf("testA", "testB") }
+        assertTrue(onMain { !graph.player.state.value.similarAhead })
+
         // Нескачанный трек без сети: остановка с возможностью продолжить, а не падение.
         graph.player.play(listOf(Track("dQw4w9WgXcQ", "Нет в телефоне", "Тест", 60), tracks[0]))
         waitFor("остановка на недоступном треке") { !graph.player.state.value.playing }

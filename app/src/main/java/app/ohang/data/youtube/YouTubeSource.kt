@@ -45,8 +45,16 @@ data class SearchPage(
 
 data class RemotePlaylistContent(val title: String, val tracks: List<Track>)
 
+/** Из чего собираются миксы. Отдельно от [YouTubeSource], чтобы проверять сборку без сети. */
+interface MixSource {
+    /** Похожие на трек, без него самого. */
+    suspend fun radio(trackId: String): List<Track>
+    suspend fun playlists(query: String): List<RemotePlaylist>
+    suspend fun playlistTracks(id: String): List<Track>
+}
+
 /** Всё, что не требует аккаунта: поиск, потоки, публичные плейлисты, радио. */
-class YouTubeSource(downloader: Downloader) {
+class YouTubeSource(downloader: Downloader) : MixSource {
     private val yt = ServiceList.YouTube
     private val streams = ConcurrentHashMap<String, List<AudioStream>>()
     private val expiry = ConcurrentHashMap<String, Long>()
@@ -92,8 +100,13 @@ class YouTubeSource(downloader: Downloader) {
         RemotePlaylistContent(info.name, tracks.distinctBy { it.id })
     }
 
+    override suspend fun playlists(query: String): List<RemotePlaylist> = search(query, SearchFilter.PLAYLISTS).playlists
+
+    /** Для микса хватает первой страницы: это до 100 треков одним запросом. */
+    override suspend fun playlistTracks(id: String): List<Track> = playlist(id, maxTracks = 1).tracks
+
     /** Бесконечный микс YouTube на основе трека. */
-    suspend fun radio(trackId: String): List<Track> = io {
+    override suspend fun radio(trackId: String): List<Track> = io {
         val info = PlaylistInfo.getInfo(yt, "https://www.youtube.com/watch?v=$trackId&list=RD$trackId")
         info.relatedItems.mapNotNull(::toTrack).filter { it.id != trackId && it.durationSec in 30..900 }
     }

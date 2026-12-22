@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
 import app.ohang.data.db.Download
@@ -23,7 +25,9 @@ import app.ohang.ui.Root
 import app.ohang.ui.components.LocalGraph
 import app.ohang.ui.components.LocalTrackMarks
 import app.ohang.ui.components.TrackMarks
+import app.ohang.ui.screens.MiniPlayer
 import app.ohang.ui.screens.PlayerScreen
+import app.ohang.ui.screens.Queue
 import app.ohang.ui.theme.OhangTheme
 import java.io.File
 import java.nio.IntBuffer
@@ -99,7 +103,7 @@ class HomeScreensTest : ScreenTest() {
     @Test
     fun `shows home and a playlist`() {
         compose.setContent { OhangTheme { Root(graph) } }
-        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Недавнее").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Чаще всего слушаете").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Войти в аккаунт Google").assertIsDisplayed()
         shot("home")
         compose.onNodeWithText("Библиотека").performClick()
@@ -151,7 +155,8 @@ class TrackMenuTest : ScreenTest() {
     @Test
     fun `track menu likes a track`() {
         compose.setContent { OhangTheme { Root(graph) } }
-        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Недавнее").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Библиотека").performClick()
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithContentDescription("Действия с треком").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription("Действия с треком").onFirst().performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Радио по треку").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Удалить с телефона").assertExists()
@@ -165,7 +170,9 @@ class TrackMenuTest : ScreenTest() {
 class PlayerScreenTest : ScreenTest() {
     @Test
     fun `player shows the current track`() {
-        val state = PlayerState(current = tracks[0], queue = tracks, playing = true, hasNext = true)
+        val state = PlayerState(
+            current = tracks[0], queue = tracks, playing = true, hasNext = true, similarIds = setOf(tracks[1].id, tracks[2].id),
+        )
         compose.setContent {
             OhangTheme {
                 CompositionLocalProvider(LocalGraph provides graph, LocalTrackMarks provides TrackMarks(setOf(tracks[0].id))) {
@@ -176,5 +183,47 @@ class PlayerScreenTest : ScreenTest() {
         shot("player")
         compose.onNodeWithContentDescription("Пауза").assertIsDisplayed()
         compose.onNodeWithText("4:01").assertIsDisplayed()
+        compose.onNodeWithText("Похожие треки").assertIsSelected()
+    }
+}
+
+class QueueScreenTest : ScreenTest() {
+    @Test
+    fun `queue separates own tracks from similar ones`() {
+        val state = PlayerState(
+            current = tracks[0], queue = tracks, playing = true, hasNext = true, similarIds = setOf(tracks[1].id, tracks[2].id),
+        )
+        compose.setContent {
+            OhangTheme { CompositionLocalProvider(LocalGraph provides graph) { Column { Queue(state) } } }
+        }
+        compose.onNodeWithText("Похожие треки").assertIsDisplayed()
+        compose.onNodeWithText("Дальше по очереди").assertIsDisplayed()
+        shot("queue")
+    }
+}
+
+class JamScreenTest : ScreenTest() {
+    @Test
+    fun `mood changes the jam card`() {
+        compose.setContent { OhangTheme { Root(graph) } }
+        compose.onNodeWithText("Включить").assertIsDisplayed()
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Ваше любимое и похожее на него").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Бодрое").performClick()
+        compose.onNodeWithText("Бодрое").assertIsSelected()
+        compose.onNodeWithText("Проснуться, побегать, разогнаться").assertIsDisplayed()
+        shot("jam")
+        compose.onNodeWithText("Бодрое").performClick()
+        compose.onNodeWithText("Ваше любимое и похожее на него").assertIsDisplayed()
+    }
+}
+
+class MiniPlayerTest : ScreenTest() {
+    @Test
+    fun `mini player shows the track and its controls`() {
+        val state = PlayerState(current = tracks[1], queue = tracks, index = 1, playing = true, hasNext = true)
+        compose.setContent { OhangTheme { CompositionLocalProvider(LocalGraph provides graph) { Column { MiniPlayer(state) {} } } } }
+        compose.onNodeWithText("KALYANI (with Shreya Ghoshal)").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Следующий трек").assertIsDisplayed()
+        shot("mini")
     }
 }

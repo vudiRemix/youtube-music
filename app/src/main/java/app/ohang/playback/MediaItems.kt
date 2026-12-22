@@ -17,8 +17,10 @@ object TrackUri {
 
 private const val KEY_DURATION = "durationSec"
 private const val KEY_THUMB = "thumbUrl"
+private const val KEY_SIMILAR = "similar"
 
-fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+/** [similar]: трек добавил режим похожих, а не человек. Такие можно убрать из очереди одним нажатием. */
+fun Track.toMediaItem(similar: Boolean = false): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(TrackUri.of(id))
     .setMediaMetadata(
@@ -32,10 +34,13 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setExtras(Bundle().apply {
                 putLong(KEY_DURATION, durationSec)
                 putString(KEY_THUMB, thumbUrl)
+                putBoolean(KEY_SIMILAR, similar)
             })
             .build(),
     )
     .build()
+
+val MediaItem.isSimilar: Boolean get() = mediaMetadata.extras?.getBoolean(KEY_SIMILAR) ?: false
 
 fun MediaItem.toTrack(): Track = Track(
     id = mediaId,
