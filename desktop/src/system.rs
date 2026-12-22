@@ -1,4 +1,4 @@
-//! То, что бывает только в Windows: медиаклавиши с карточкой трека и тёмные меню.
+//! Медиаклавиши и карточка трека в Windows. На других системах их пока нет.
 
 #[cfg(windows)]
 mod imp {
@@ -6,32 +6,8 @@ mod imp {
     use slint::winit_030::WinitWindowAccessor;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig, SeekDirection};
-    use std::ffi::c_void;
     use std::sync::mpsc::Sender;
     use std::time::Duration;
-
-    unsafe extern "system" {
-        fn LoadLibraryA(name: *const u8) -> *mut c_void;
-        fn GetProcAddress(library: *mut c_void, name: *const u8) -> *mut c_void;
-    }
-
-    /// Системные меню по умолчанию белые. Тёмными их делает функция без имени, под номером 135
-    /// (`SetPreferredAppMode`): ею же пользуется Проводник. Если её нет, меню останутся белыми.
-    pub fn dark_menus() {
-        const SET_APP_MODE: usize = 135;
-        const FORCE_DARK: i32 = 2;
-        unsafe {
-            let library = LoadLibraryA(c"uxtheme.dll".as_ptr().cast());
-            if library.is_null() {
-                return;
-            }
-            let function = GetProcAddress(library, SET_APP_MODE as *const u8);
-            if !function.is_null() {
-                let set_app_mode: extern "system" fn(i32) -> i32 = std::mem::transmute(function);
-                set_app_mode(FORCE_DARK);
-            }
-        }
-    }
 
     pub struct MediaKeys {
         controls: MediaControls,
@@ -41,7 +17,7 @@ mod imp {
     impl MediaKeys {
         pub fn new(window: &slint::Window, core: Sender<Msg>) -> Option<Self> {
             let handle = window.with_winit_window(|w| match w.window_handle().ok()?.as_raw() {
-                RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut c_void),
+                RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut std::ffi::c_void),
                 _ => None,
             })??;
             let mut controls = MediaControls::new(PlatformConfig { display_name: "Оҳанг", dbus_name: "ohang", hwnd: Some(handle) }).ok()?;
@@ -88,8 +64,6 @@ mod imp {
     use crate::core::{Msg, PlayerView};
     use std::sync::mpsc::Sender;
 
-    pub fn dark_menus() {}
-
     pub struct MediaKeys;
 
     impl MediaKeys {
@@ -100,4 +74,4 @@ mod imp {
     }
 }
 
-pub use imp::{MediaKeys, dark_menus};
+pub use imp::MediaKeys;

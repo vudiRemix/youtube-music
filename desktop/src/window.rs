@@ -6,7 +6,7 @@ use crate::covers::{self, Cover, Pixels, track_url};
 use crate::jam::MOODS;
 use crate::model::{Collection, Track, format_duration, tracks_count};
 use crate::queue::Repeat;
-use crate::system::{MediaKeys, dark_menus};
+use crate::system::MediaKeys;
 use crate::youtube::Filter;
 use crate::{Api, App, MenuInfo, MoodItem, PlaylistItem, TileItem, TrackItem};
 use slint::{Color, ComponentHandle, Global, Image, Model, ModelRc, SharedString, Timer, VecModel};
@@ -89,7 +89,6 @@ fn with_window(action: impl FnOnce(&Window) + Send + 'static) {
 }
 
 pub fn run(paths: Paths) -> Result<(), slint::PlatformError> {
-    dark_menus();
     let app = App::new()?;
     let loader = covers::start(crate::youtube::http(), paths.covers(), |cover, pixels| with_window(move |w| w.cover_ready(cover, pixels)));
     let core = crate::core::start(paths, |update| with_window(move |w| w.apply(update)));

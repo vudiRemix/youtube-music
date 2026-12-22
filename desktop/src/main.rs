@@ -19,6 +19,10 @@ mod ytdlp;
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
+    // Меню рисует само окно. Системное в Windows белое и выбивается из тёмного вида.
+    // Других потоков ещё нет, поэтому менять переменные безопасно.
+    unsafe { std::env::set_var("SLINT_NO_MUDA", "1") };
+
     let paths = core::Paths::new();
     // Вторая копия испортила бы библиотеку первой: они пишут в один файл.
     let lock = paths.lock();

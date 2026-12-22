@@ -10,3 +10,4 @@ keystore.properties
 *.keystore
 *.jks
 *.apk
+*.exe
