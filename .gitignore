@@ -11,3 +11,6 @@ keystore.properties
 *.jks
 *.apk
 *.exe
+
+# Готовые сборки: отправляются отдельно, в git не хранятся
+dist/
