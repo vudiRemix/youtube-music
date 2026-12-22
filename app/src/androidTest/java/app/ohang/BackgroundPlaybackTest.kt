@@ -1,0 +1,102 @@
+package app.ohang
+
+import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.ohang.data.db.Download
+import app.ohang.data.db.DownloadStatus
+import app.ohang.data.db.Track
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** На телефоне или эмуляторе: скачанная музыка играет без сети, в фоне и при выключенном экране. */
+@RunWith(AndroidJUnit4::class)
+class BackgroundPlaybackTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val graph = context.graph
+
+    private fun tone(file: File, seconds: Int, hz: Double) {
+        val rate = 8000
+        val data = ByteBuffer.allocate(44 + rate * seconds * 2).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("RIFF".toByteArray()).putInt(36 + rate * seconds * 2).put("WAVEfmt ".toByteArray())
+            .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(rate * seconds * 2)
+        repeat(rate * seconds) { data.putShort((sin(2 * PI * hz * it / rate) * 8000).toInt().toShort()) }
+        file.parentFile!!.mkdirs()
+        file.writeBytes(data.array())
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 180_000, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (onMain(condition)) return
+            Thread.sleep(200)
+        }
+        throw AssertionError("Не дождались: $what. Состояние: ${graph.player.state.value}")
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: T? = null
+        instrumentation.runOnMainSync { result = block() }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+
+    @Suppress("DEPRECATION")
+    private fun serviceInForeground() = context.getSystemService(ActivityManager::class.java)
+        .getRunningServices(50).any { it.service.className.endsWith("PlaybackService") && it.foreground }
+
+    @Test
+    fun playsDownloadedMusicInBackground() {
+        val tracks = listOf(Track("testA", "Тон А", "Тест", 60), Track("testB", "Тон Б", "Тест", 60))
+        runBlocking {
+            graph.settings.setAutoplay(false)
+            graph.dao.upsertTracks(tracks)
+            tracks.forEachIndexed { i, track ->
+                tone(graph.downloads.file("${track.id}.wav"), 60, 440.0 + 220 * i)
+                graph.dao.upsertDownloads(listOf(Download(track.id, DownloadStatus.DONE, "${track.id}.wav", createdAt = i.toLong())))
+            }
+        }
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        graph.player.play(tracks)
+        waitFor("начало воспроизведения") { graph.player.state.value.playing && graph.player.positionMs > 500 }
+
+        // Приложение свёрнуто, экран выключен.
+        instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+        Thread.sleep(3000)
+        val before = onMain { graph.player.positionMs }
+        Thread.sleep(5000)
+        val played = onMain { graph.player.positionMs } - before
+        assertTrue("в фоне проиграно $played мс из 5000", played > 2500)
+        assertTrue("сервис должен быть foreground", serviceInForeground())
+
+        // Переключение из фона, затем пауза.
+        graph.player.next()
+        waitFor("второй трек") { graph.player.state.value.current?.id == "testB" && graph.player.positionMs in 200..30_000 }
+        graph.player.toggle()
+        waitFor("пауза") { !graph.player.state.value.playing }
+        waitFor("очередь на диске", 60_000) { graph.queueStore.load()?.index == 1 }
+        assertEquals(tracks, graph.queueStore.load()!!.tracks)
+
+        // Нескачанный трек без сети: остановка с возможностью продолжить, а не падение.
+        graph.player.play(listOf(Track("dQw4w9WgXcQ", "Нет в телефоне", "Тест", 60), tracks[0]))
+        waitFor("остановка на недоступном треке") { !graph.player.state.value.playing }
+        assertEquals("dQw4w9WgXcQ", graph.player.state.value.current?.id)
+        graph.player.next()
+        waitFor("следующий трек после ошибки") { graph.player.state.value.current?.id == "testA" && graph.player.positionMs > 200 }
+        graph.player.toggle()
+    }
+}

@@ -1,0 +1,12 @@
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+.kotlin/
+
+# Ключ подписи: репозиторий публичный, в git ему нельзя
+keystore.properties
+*.keystore
+*.jks
+*.apk

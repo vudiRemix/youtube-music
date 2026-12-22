@@ -1,0 +1,472 @@
+{
+ "chipBar": {
+  "chipCloudChipRenderer": {
+   "style": {
+    "styleType": "STYLE_HOME_FILTER"
+   },
+   "text": {
+    "simpleText": "Shorts"
+   },
+   "navigationEndpoint": {
+    "continuationCommand": {
+     "token": "CHIP_TOKEN",
+     "request": "CONTINUATION_REQUEST_TYPE_SEARCH",
+     "command": {
+      "showReloadUiCommand": {}
+     }
+    }
+   },
+   "isSelected": false,
+   "location": "CHIP_LOCATION_SEARCH_RESULTS"
+  }
+ },
+ "contents": {
+  "sectionListRenderer": {
+   "contents": [
+    {
+     "itemSectionRenderer": {
+      "contents": [
+       {
+        "lockupViewModel": {
+         "contentImage": {
+          "collectionThumbnailViewModel": {
+           "primaryThumbnail": {
+            "thumbnailViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://i.ytimg.com/vi/_N9TOc7qJdk/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCEdKbVTktO_Yh-Xk67Z8ryOUREfw",
+                "width": 360,
+                "height": 202
+               },
+               {
+                "url": "https://i.ytimg.com/vi/_N9TOc7qJdk/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLD7sXUpQ5UTF74gplxg8DsvcwFt0w",
+                "width": 720,
+                "height": 404
+               }
+              ]
+             },
+             "overlays": [
+              {
+               "thumbnailOverlayBadgeViewModel": {
+                "thumbnailBadges": [
+                 {
+                  "thumbnailBadgeViewModel": {
+                   "icon": {
+                    "sources": [
+                     {
+                      "clientResource": {
+                       "imageName": "PLAYLISTS"
+                      }
+                     }
+                    ]
+                   },
+                   "text": "60 videos",
+                   "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                  }
+                 }
+                ],
+                "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+               }
+              },
+              {
+               "thumbnailHoverOverlayViewModel": {
+                "icon": {
+                 "sources": [
+                  {
+                   "clientResource": {
+                    "imageName": "PLAY_ALL"
+                   }
+                  }
+                 ]
+                },
+                "text": {
+                 "content": "Play all"
+                },
+                "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER"
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         "metadata": {
+          "lockupMetadataViewModel": {
+           "title": {
+            "content": "Tajikistan Songs 2026 ★ Top Tajik Songs Playlist (Tajik Music 2026)"
+           },
+           "metadata": {
+            "contentMetadataViewModel": {
+             "metadataRows": [
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "21Charts-SA"
+                 }
+                },
+                {
+                 "text": {
+                  "content": "Playlist"
+                 }
+                }
+               ],
+               "lockupContentMetadataRowExtension": {
+                "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+               }
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Updated 2 days ago"
+                 }
+                }
+               ]
+              },
+              {
+               "isSpacerRow": true
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Yosamin Davlatova & Mir Maftoon - Sharab-jon | شراب‌جان، مایده مایده · 3:09"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Ntisondeka. By Gkind Ways · 3:54"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "View full playlist"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Music is life, that's why our hearts have beats, If you like this playlist, save it.\n\nThis tajik playlist is updated weekly, so stay with us for more new hit songs.\n\nYou can also find our playlist by searching these words:\n\nnew tajik songs 2026\ntajik music 2026\ntajikistan songs 2026\ntajikistan music 2026\nnew tajik music 2026\nnew tajik songs\nnew tajik musics\ntajikistan music\ntajik songs\ntajikistan music 2026 mix\ntajik songs playlist\ntop tajik music 2026\nbest tajik songs 2026\n2025 tajik playlist\ntajik hits 2026\ntop songs tajikistan 2026\nbest music tajikistan 2026\ntajik music playlist 2026\ntajik songs 2026\ntajikistan music hits 2026\npopular tajik music 2026\ntajikistan top songs 2026\n2026 music tajikistan\ntajik best songs 2026\n2026 tajikistan music\nhit music tajikistan 2026\ntajikistan top 40 songs\n\nNext year's title is: Tajikistan Songs 2027 ★ Top Tajik Songs Playlist (Tajik Music 2027)\n\nLast year's title was: Tajikistan Songs 2025 ★ Top Tajik Songs Playlist (Tajik Music 2025)\n\ntajik songs in january 2026, february 2026, march 2026, april 2026, may 2026, june 2026, july 2026, august 2026, september 2026, october 2026, november 2026, december 2026, 2027, 2028, 2029 etc."
+                 },
+                 "maxLines": 2
+                }
+               ],
+               "lockupContentMetadataRowExtension": {
+                "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+               }
+              }
+             ],
+             "delimiter": " • "
+            }
+           }
+          }
+         },
+         "contentId": "PLAXmquqAJW9xX1bsJc4xHqpRsydMpPYYg",
+         "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+        }
+       },
+       {
+        "lockupViewModel": {
+         "contentImage": {
+          "collectionThumbnailViewModel": {
+           "primaryThumbnail": {
+            "thumbnailViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://i.ytimg.com/vi/nYuUmdvYIuM/hqdefault.jpg?sqp=-oaymwExCOADEI4CSFryq4qpAyMIARUAAIhCGAHwAQH4Af4CgAKgAooCDAgAEAEYfyAWKBMwDw==&rs=AOn4CLB5v4k9G6YfxQBNe_QXEWVlhnqvjA",
+                "width": 480,
+                "height": 270
+               }
+              ]
+             },
+             "overlays": [
+              {
+               "thumbnailOverlayBadgeViewModel": {
+                "thumbnailBadges": [
+                 {
+                  "thumbnailBadgeViewModel": {
+                   "icon": {
+                    "sources": [
+                     {
+                      "clientResource": {
+                       "imageName": "PLAYLISTS"
+                      }
+                     }
+                    ]
+                   },
+                   "text": "156 videos",
+                   "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                  }
+                 }
+                ],
+                "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+               }
+              },
+              {
+               "thumbnailHoverOverlayViewModel": {
+                "icon": {
+                 "sources": [
+                  {
+                   "clientResource": {
+                    "imageName": "PLAY_ALL"
+                   }
+                  }
+                 ]
+                },
+                "text": {
+                 "content": "Play all"
+                },
+                "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER"
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         "metadata": {
+          "lockupMetadataViewModel": {
+           "title": {
+            "content": "Tajik Music"
+           },
+           "metadata": {
+            "contentMetadataViewModel": {
+             "metadataRows": [
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "steven white"
+                 }
+                },
+                {
+                 "text": {
+                  "content": "Playlist"
+                 }
+                }
+               ],
+               "lockupContentMetadataRowExtension": {
+                "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+               }
+              },
+              {
+               "isSpacerRow": true
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "3. Zafar Nozim - Bulbul Sukhan... · 4:25"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "جوره جان - نگینه امانقلوا · 3:42"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "View full playlist"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Tajikistan has many regional varieties of music and many differing ethnic groups. This playlist includes samples of Tajik music of China and Afghanistan. The Shugnani and Wahki Pamirian ethnic minorities are represented. See my  Shugnani Music playlist for more. See my Bukharan playlist for more of the Jewish music of Tajikistan (and Uzbekistan)."
+                 },
+                 "maxLines": 2
+                }
+               ],
+               "lockupContentMetadataRowExtension": {
+                "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+               }
+              }
+             ],
+             "delimiter": " • "
+            }
+           }
+          }
+         },
+         "contentId": "PLnOSH5j1sQh97dk1DZRGgZjveftcGWYZq",
+         "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+        }
+       },
+       {
+        "lockupViewModel": {
+         "contentImage": {
+          "collectionThumbnailViewModel": {
+           "primaryThumbnail": {
+            "thumbnailViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://i.ytimg.com/vi/J6ViqKsuVKc/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLASOc_UnzxSuuAV1FrVbw4BN4Yuiw",
+                "width": 360,
+                "height": 202
+               },
+               {
+                "url": "https://i.ytimg.com/vi/J6ViqKsuVKc/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDl-RnlVd0uVvcF8kzR4i-EDkTyAA",
+                "width": 720,
+                "height": 404
+               }
+              ]
+             },
+             "overlays": [
+              {
+               "thumbnailOverlayBadgeViewModel": {
+                "thumbnailBadges": [
+                 {
+                  "thumbnailBadgeViewModel": {
+                   "icon": {
+                    "sources": [
+                     {
+                      "clientResource": {
+                       "imageName": "PLAYLISTS"
+                      }
+                     }
+                    ]
+                   },
+                   "text": "33 videos",
+                   "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                  }
+                 }
+                ],
+                "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+               }
+              },
+              {
+               "thumbnailHoverOverlayViewModel": {
+                "icon": {
+                 "sources": [
+                  {
+                   "clientResource": {
+                    "imageName": "PLAY_ALL"
+                   }
+                  }
+                 ]
+                },
+                "text": {
+                 "content": "Play all"
+                },
+                "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER"
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         "metadata": {
+          "lockupMetadataViewModel": {
+           "title": {
+            "content": "Tajik Music VEVO"
+           },
+           "metadata": {
+            "contentMetadataViewModel": {
+             "metadataRows": [
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Tajik Music"
+                 },
+                 "icon": {
+                  "name": "CHECK_CIRCLE_FILLED",
+                  "height": 14,
+                  "width": 14,
+                  "accessibilityLabel": "Verified"
+                 }
+                },
+                {
+                 "text": {
+                  "content": "Playlist"
+                 }
+                }
+               ],
+               "lockupContentMetadataRowExtension": {
+                "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+               }
+              },
+              {
+               "isSpacerRow": true
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Sevinch Mo'minova - Oshikam [ Live Performance ] · 5:43"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "Sevinch Mo'minova - Dil yaralab [ Live Performance ] · 5:36"
+                 }
+                }
+               ]
+              },
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "View full playlist"
+                 }
+                }
+               ]
+              }
+             ],
+             "delimiter": " • "
+            }
+           }
+          }
+         },
+         "contentId": "PLTddNkdXCHOWU8sylGhCg014bDXR-uitc",
+         "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "continuationItemRenderer": {
+      "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+      "continuationEndpoint": {
+       "continuationCommand": {
+        "token": "NEXT_TOKEN",
+        "request": "CONTINUATION_REQUEST_TYPE_SEARCH"
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

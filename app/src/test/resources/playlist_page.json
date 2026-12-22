@@ -1,0 +1,387 @@
+{
+ "onResponseReceivedActions": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/Ddm7VUgw5Vw/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLB-_2Dt5ihWwSl8Vl4z46qf9zvPnA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Ddm7VUgw5Vw/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLB9UlxcHhPwQX9mSCzoj8iqUy2Cmw",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Ddm7VUgw5Vw/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAQnQbVqAYZ3IDlmTpLDCwhUHmvSw",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Ddm7VUgw5Vw/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCgJF50f5OMU26jXSdB_kCWTj-Lcw",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "icon": {
+                "sources": [
+                 {
+                  "clientResource": {
+                   "imageName": "MUSIC"
+                  }
+                 }
+                ]
+               },
+               "text": "2:58",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "thumbnailHoverOverlayToggleActionsViewModel": {}
+          }
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "DILRUBA DILNASHEEN - Dilfek - Rito Riba | Siddhant Kaushal | Arjun & Zahabiya | Anshul Garg"
+         },
+         "image": {
+          "avatarStackViewModel": {
+           "avatars": [
+            {
+             "avatarViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://yt3.ggpht.com/RpG4CbkasYMbM7IOBbGVnt4LwR31duDssSC2qMMzlEnL01JVbLaAADGzia8Glw2u-oTPe0MY=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              }
+             }
+            },
+            {
+             "avatarViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://yt3.ggpht.com/omUERJQU3HG1pbwX0y6QHmLdrMBRokAOJjjQYTjRLIPPrTxuT1hjMzr1NHgriUOm4GeBIx8iWg=s88-c-k-c0x00ffffff-no-rj"
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "avatarClusterSize": "AVATAR_SIZE_S",
+           "layoutType": "AVATAR_STACK_LAYOUT_CLUSTER"
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Play DMF and RITO RIBA"
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "167m views"
+               }
+              },
+              {
+               "text": {
+                "content": "2 months ago"
+               },
+               "accessibilityLabel": "2 months ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "Ddm7VUgw5Vw",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/xvT1jH8B9AM/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDpewLL4F5u_jcSDO7VVS5Q4CzYFg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/xvT1jH8B9AM/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAr6uMXNYAFvWv3-ZprL3MMteCIfg",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/xvT1jH8B9AM/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAgSCug32tYuQI1VJPPbDxkyd-H_w",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/xvT1jH8B9AM/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCL2sv2FAwX3ZCh5Y_KXUa_mAHAgw",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "icon": {
+                "sources": [
+                 {
+                  "clientResource": {
+                   "imageName": "MUSIC"
+                  }
+                 }
+                ]
+               },
+               "text": "4:48",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "thumbnailHoverOverlayToggleActionsViewModel": {}
+          }
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "KALYANI (with Shreya Ghoshal) OFFICIAL MUSIC VIDEO | ARJN | KDS | FIFTY4 | RONN | SHREYA GHOSHAL |"
+         },
+         "image": {
+          "avatarStackViewModel": {
+           "avatars": [
+            {
+             "avatarViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://yt3.ggpht.com/9v5-SjgWP8wge9or5xLM49nM9U8wQzy8BgxJwJuO5AnMks1Rnq6eAaeufUj2-wv3rlVt9Ke0SQ=s68-c-k-c0x00ffffff-no-rj",
+                 "width": 68,
+                 "height": 68
+                }
+               ]
+              }
+             }
+            },
+            {
+             "avatarViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://yt3.ggpht.com/V9ASnc3vfFfhmvUbGpAI1v2164SREsPAAJHW_X5bfcFEXAHAjFS8RSv0xTFedIi-BN7CzI-p=s88-c-k-c0x00ffffff-no-rj"
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "avatarClusterSize": "AVATAR_SIZE_S",
+           "layoutType": "AVATAR_STACK_LAYOUT_CLUSTER"
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "MONEY VERSE RECORDS and ARJN"
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "417m views"
+               }
+              },
+              {
+               "text": {
+                "content": "5 months ago"
+               },
+               "accessibilityLabel": "5 months ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "xvT1jH8B9AM",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/aAkMkVFwAoo/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBBMSTkAlTwsf5CxgqnwSoXKY5BWA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/aAkMkVFwAoo/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDKDG1eIYgGOJWYyrXUan4JVv3hrw",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/aAkMkVFwAoo/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBmv8_bvVKPGo_hwleZV40UKYQlog",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/aAkMkVFwAoo/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAFWZqKzxl2UroNtOXLkL7vT4M0ZQ",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "icon": {
+                "sources": [
+                 {
+                  "clientResource": {
+                   "imageName": "MUSIC"
+                  }
+                 }
+                ]
+               },
+               "text": "4:03",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "thumbnailHoverOverlayToggleActionsViewModel": {}
+          }
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "Mariah Carey - All I Want for Christmas Is You (Make My Wish Come True Edition)"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/SwyreY90yb1go-mitB4cMxu52eIDyD16xsthgtEMA36kiCAXqCZwjFwd-HPa2utbDnqpVKSj7w=s88-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Mariah Carey"
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Mariah Carey"
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "1bn views"
+               }
+              },
+              {
+               "text": {
+                "content": "7 years ago"
+               },
+               "accessibilityLabel": "7 years ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "aAkMkVFwAoo",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
