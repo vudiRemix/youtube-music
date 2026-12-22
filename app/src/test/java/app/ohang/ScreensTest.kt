@@ -5,12 +5,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
@@ -26,6 +26,7 @@ import app.ohang.ui.components.TrackMarks
 import app.ohang.ui.screens.PlayerScreen
 import app.ohang.ui.theme.OhangTheme
 import java.io.File
+import java.nio.IntBuffer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -42,6 +43,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ru-w412dp-h915dp-xhdpi")
 abstract class ScreenTest {
+    /** Именно v2: старое правило отдаёт данные экрану из фоновых потоков, и списки меняются посреди измерения. */
     @get:Rule val compose = createComposeRule()
     protected val graph get() = ApplicationProvider.getApplicationContext<App>().graph
 
@@ -51,6 +53,13 @@ abstract class ScreenTest {
         Track("Ddm7VUgw5Vw", "Dilruba Dilnasheen", "Rito Riba", 178),
         Track("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley", 213),
     )
+
+    /** Нативный рендер заводит свои JNI-ссылки при первом вызове; из нескольких потоков сразу он при этом падает. */
+    @Before
+    fun warmUpNativeGraphics() {
+        if (System.getProperty("screenshot").isNullOrEmpty()) return
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(IntBuffer.allocate(1))
+    }
 
     @Before
     fun fill() = runBlocking {
@@ -70,9 +79,9 @@ abstract class ScreenTest {
         )
     }
 
-    /** Снимок [name] при `-Pscreenshot=name`. По одному за запуск: на втором нативный рендер Robolectric падает. */
+    /** Снимок [name] при `-Pscreenshot=name,name2`. По одному на класс: на втором нативный рендер Robolectric падает. */
     protected fun shot(name: String, window: Int = 0) {
-        if (System.getProperty("screenshot") != name) return
+        if (name !in System.getProperty("screenshot").orEmpty().split(",")) return
         // Обложки грузятся из сети в своих потоках.
         repeat(20) { Thread.sleep(150); compose.waitForIdle() }
         val image = compose.onAllNodes(isRoot())[window].captureToImage().asAndroidBitmap()
@@ -88,7 +97,7 @@ abstract class ScreenTest {
 
 class HomeScreensTest : ScreenTest() {
     @Test
-    fun `shows home, library and settings`() {
+    fun `shows home and a playlist`() {
         compose.setContent { OhangTheme { Root(graph) } }
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Недавнее").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Войти в аккаунт Google").assertIsDisplayed()
@@ -99,9 +108,42 @@ class HomeScreensTest : ScreenTest() {
         compose.onNodeWithText("В дорогу").performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Rick Astley • 3:33").fetchSemanticsNodes().isNotEmpty() }
         shot("playlist")
+    }
+}
+
+class LibraryScreenTest : ScreenTest() {
+    @Test
+    fun `library shows downloads with their state`() {
+        compose.setContent { OhangTheme { Root(graph) } }
+        compose.onNodeWithText("Библиотека").performClick()
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Dilruba Dilnasheen").fetchSemanticsNodes().isNotEmpty() }
+        shot("liked")
+        compose.onNodeWithText("Скачанное").performClick()
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Never Gonna Give You Up").fetchSemanticsNodes().isNotEmpty() }
+        shot("downloads")
+    }
+}
+
+class SettingsScreenTest : ScreenTest() {
+    @Test
+    fun `settings offer sign-in and playback options`() {
+        compose.setContent { OhangTheme { Root(graph) } }
         compose.onNodeWithText("Настройки").performClick()
+        compose.onNodeWithText("Войти в аккаунт Google").assertIsDisplayed()
         compose.onNodeWithText("Продолжать похожими").assertIsDisplayed()
+        compose.onNodeWithText("Только по Wi-Fi").assertExists()
         shot("settings")
+    }
+}
+
+class SearchScreenTest : ScreenTest() {
+    @Test
+    fun `search invites to type a query`() {
+        compose.setContent { OhangTheme { Root(graph) } }
+        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithText("Песня, исполнитель, плейлист").assertExists()
+        compose.onNodeWithText("Найдите музыку на YouTube").assertIsDisplayed()
+        shot("search")
     }
 }
 
@@ -113,7 +155,7 @@ class TrackMenuTest : ScreenTest() {
         compose.onAllNodesWithContentDescription("Действия с треком").onFirst().performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithText("Радио по треку").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Удалить с телефона").assertExists()
-        shot("menu", window = 1)
+        shot("menu", window = 0)
         compose.onNodeWithText("Убрать из понравившихся").performClick()
         compose.waitUntil(TIMEOUT) { runBlocking { !graph.dao.isLiked(tracks[0].id) } }
         assertFalse(runBlocking { graph.dao.isLiked(tracks[0].id) })

@@ -41,7 +41,7 @@ class Graph(private val context: Context) {
     val api by lazy { InnerTube(http, WebViewCookieStore()) }
     val downloads by lazy { Downloads(context, dao, http) }
     val sync by lazy { LibrarySync(api, dao, onResult = settings::setSyncResult) }
-    val library by lazy { Library(context, dao, api::hasCookies) }
+    val library by lazy { Library(context, dao) { settings.state.value.account != null } }
     val trackSources by lazy { TrackSources(context, http, youtube, downloads) { settings.state.value.quality } }
     val queueStore by lazy { QueueStore(context) }
     val player by lazy { PlayerConnection(context, scope) }

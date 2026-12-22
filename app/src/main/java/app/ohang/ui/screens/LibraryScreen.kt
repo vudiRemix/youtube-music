@@ -49,7 +49,12 @@ fun LibraryScreen(onPlaylist: (String) -> Unit, onSearch: () -> Unit) {
         }
         PrimaryTabRow(tab) {
             listOf("Понравились", "Плейлисты", "Скачанное").forEachIndexed { index, title ->
-                Tab(tab == index, { tab = index }, text = { Text(title, maxLines = 1) })
+                Tab(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = { Text(title, maxLines = 1) },
+                )
             }
         }
         val dao = LocalGraph.current.dao

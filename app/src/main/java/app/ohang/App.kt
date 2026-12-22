@@ -10,7 +10,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        graph.scope.launch { if (graph.api.hasCookies()) SyncWorker.schedule(this@App) }
+        graph.scope.launch { if (graph.settings.loaded().account != null) SyncWorker.schedule(this@App) }
     }
 }
 

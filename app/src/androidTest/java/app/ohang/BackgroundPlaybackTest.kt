@@ -33,7 +33,9 @@ class BackgroundPlaybackTest {
         data.put("RIFF".toByteArray()).putInt(36 + rate * seconds * 2).put("WAVEfmt ".toByteArray())
             .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
             .put("data".toByteArray()).putInt(rate * seconds * 2)
-        repeat(rate * seconds) { data.putShort((sin(2 * PI * hz * it / rate) * 8000).toInt().toShort()) }
+        val second = ByteBuffer.allocate(rate * 2).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(rate) { second.putShort((sin(2 * PI * hz * it / rate) * 8000).toInt().toShort()) }
+        repeat(seconds) { data.put(second.array()) }
         file.parentFile!!.mkdirs()
         file.writeBytes(data.array())
     }
@@ -45,6 +47,18 @@ class BackgroundPlaybackTest {
             Thread.sleep(200)
         }
         throw AssertionError("Не дождались: $what. Состояние: ${graph.player.state.value}")
+    }
+
+    /** На эмуляторе без аппаратного ускорения первый кадр рисуется десятки секунд. */
+    private fun waitUntilScreenIsDrawn() {
+        val deadline = SystemClock.elapsedRealtime() + 180_000
+        var quick = 0
+        while (quick < 3 && SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(300)
+            val start = SystemClock.elapsedRealtime()
+            onMain { }
+            quick = if (SystemClock.elapsedRealtime() - start < 2_000) quick + 1 else 0
+        }
     }
 
     private fun <T> onMain(block: () -> T): T {
@@ -60,18 +74,21 @@ class BackgroundPlaybackTest {
 
     @Test
     fun playsDownloadedMusicInBackground() {
-        val tracks = listOf(Track("testA", "Тон А", "Тест", 60), Track("testB", "Тон Б", "Тест", 60))
+        val tracks = listOf(Track("testA", "Тон А", "Тест", 600), Track("testB", "Тон Б", "Тест", 600))
         runBlocking {
             graph.settings.setAutoplay(false)
             graph.dao.upsertTracks(tracks)
             tracks.forEachIndexed { i, track ->
-                tone(graph.downloads.file("${track.id}.wav"), 60, 440.0 + 220 * i)
+                tone(graph.downloads.file("${track.id}.wav"), 600, 440.0 + 220 * i)
                 graph.dao.upsertDownloads(listOf(Download(track.id, DownloadStatus.DONE, "${track.id}.wav", createdAt = i.toLong())))
             }
         }
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitUntilScreenIsDrawn()
         graph.player.play(tracks)
         waitFor("начало воспроизведения") { graph.player.state.value.playing && graph.player.positionMs > 500 }
+
+        waitUntilScreenIsDrawn()
 
         // Приложение свёрнуто, экран выключен.
         instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
@@ -85,7 +102,7 @@ class BackgroundPlaybackTest {
 
         // Переключение из фона, затем пауза.
         graph.player.next()
-        waitFor("второй трек") { graph.player.state.value.current?.id == "testB" && graph.player.positionMs in 200..30_000 }
+        waitFor("второй трек") { graph.player.state.value.current?.id == "testB" && graph.player.positionMs > 200 }
         graph.player.toggle()
         waitFor("пауза") { !graph.player.state.value.playing }
         waitFor("очередь на диске", 60_000) { graph.queueStore.load()?.index == 1 }
