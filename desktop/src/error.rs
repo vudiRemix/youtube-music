@@ -14,6 +14,10 @@ pub enum Error {
     /// YouTube поменял формат или yt-dlp устарел.
     Broken(String),
     Disk(String),
+    /// Вход в аккаунт истёк.
+    SignedOut,
+    /// Аккаунту отказали: код ответа и причина.
+    Refused(u16, String),
     /// Нас попросили остановиться: показывать нечего.
     Cancelled,
 }
@@ -29,6 +33,8 @@ impl fmt::Display for Error {
             Error::NoTool => write!(f, "Для звука нужен yt-dlp. Установите его в настройках"),
             Error::Broken(why) => write!(f, "YouTube ответил непонятно. Попробуйте обновить yt-dlp в настройках ({why})"),
             Error::Disk(why) => write!(f, "Не удалось записать файл: {why}"),
+            Error::SignedOut => write!(f, "Вход в аккаунт истёк. Войдите снова"),
+            Error::Refused(_, why) => write!(f, "{why}"),
             Error::Cancelled => write!(f, "Отменено"),
         }
     }

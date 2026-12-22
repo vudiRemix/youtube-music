@@ -1,13 +1,16 @@
 //! Управление: одно место, где меняются очередь, библиотека и звук.
 //! Интерфейс присылает [`Msg`] и получает [`Update`], долгая работа идёт в отдельных потоках.
 
+use crate::account::{Account, Cookies};
 use crate::audio::{Audio, Event};
 use crate::error::{Error, Result};
 use crate::jam::{self, MOODS};
+use crate::login;
 use crate::media::TrackFile;
 use crate::model::{Collection, Track, tracks_count};
 use crate::queue::{Queue, Repeat};
 use crate::store::{Library, file_name};
+use crate::sync::{self, Access};
 use crate::youtube::{Filter, Link, Page, Source, YouTube, parse_link};
 use crate::ytdlp::YtDlp;
 use std::collections::{HashMap, VecDeque};
@@ -23,6 +26,13 @@ const MAX_FAILURES: u32 = 4;
 /// Вместе не больше 400 МБ, так написано в настройках.
 const CACHE_LIMIT: u64 = 350 << 20;
 const COVERS_LIMIT: u64 = 50 << 20;
+/// Правки, сделанные подряд, уходят на YouTube вместе.
+const PUSH_AFTER: Duration = Duration::from_secs(5);
+const SYNC_EVERY: Duration = Duration::from_secs(3600);
+/// Синхронизировались совсем недавно: при запуске повторять незачем.
+const SYNC_FRESH: Duration = Duration::from_secs(600);
+/// Не получилось: нет сети или YouTube занят.
+const SYNC_RETRY: Duration = Duration::from_secs(300);
 
 /// Список, открытый на экране.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,6 +77,11 @@ pub enum Msg {
     InstallTool,
     ClearCache,
     OpenFolder,
+    SignIn,
+    SignOut,
+    Sync,
+    /// Действие над библиотекой от синхронизации. Номер входа: после выхода старые просьбы не выполняем.
+    Library(u64, Box<dyn FnOnce(&mut Library) + Send>),
     Quit(Sender<()>),
     Done(Done),
 }
@@ -84,6 +99,8 @@ pub enum Done {
     Download(Track, Result<String>),
     Tool(Result<()>, Option<String>),
     ToolVersion(Option<String>),
+    SignedIn(Result<(Account, String)>),
+    Synced(u64, bool, Result<()>),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -123,6 +140,8 @@ pub struct ShelfView {
     pub subtitle: String,
     pub rows: Vec<Row>,
     pub loading: bool,
+    /// Плейлист есть только здесь, его можно удалить.
+    pub own: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -152,15 +171,37 @@ pub struct ToolView {
     pub downloads: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AccountView {
+    /// Пусто: входа нет.
+    pub name: String,
+    /// Открыто окно входа.
+    pub signing_in: bool,
+    pub syncing: bool,
+    pub note: String,
+    /// Нужно войти заново.
+    pub expired: bool,
+}
+
+/// Плейлист слева. `shared`: он есть и на YouTube.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaylistView {
+    pub id: u64,
+    pub title: String,
+    pub count: String,
+    pub shared: bool,
+}
+
 pub enum Update {
     Player(PlayerView),
     Progress { position: f64, duration: f64 },
     Queue(Vec<Row>, usize),
     Home(HomeView),
-    Playlists(Vec<(u64, String, String)>),
+    Playlists(Vec<PlaylistView>),
     Shelf(Option<ShelfView>),
     Search(SearchView),
     Tool(ToolView),
+    Account(AccountView),
     /// Для звука не хватает yt-dlp: спросить, установить ли.
     AskTool,
     Message(String),
@@ -190,6 +231,10 @@ impl Paths {
     pub fn lock(&self) -> Option<std::fs::File> {
         std::fs::create_dir_all(&self.root).ok()?;
         std::fs::File::create(self.root.join("lock")).ok()
+    }
+    /// Зашифрованные данные входа.
+    fn account(&self) -> PathBuf {
+        self.root.join("account")
     }
     fn tools(&self) -> PathBuf {
         self.root.join("bin")
@@ -242,6 +287,33 @@ pub struct Core {
     waiting_tool: bool,
     tool_version: Option<String>,
     dirty: Option<Instant>,
+
+    account: Option<Arc<Account>>,
+    /// Меняется при каждом входе и выходе.
+    sign_in: u64,
+    signing_in: bool,
+    syncing: bool,
+    sync_error: Option<Error>,
+    sync_at: Option<Instant>,
+    push_at: Option<Instant>,
+    account_shown: Instant,
+}
+
+/// Синхронизация работает в своём потоке, а библиотеку меняет поток управления.
+struct Remote {
+    core: Sender<Msg>,
+    sign_in: u64,
+}
+
+impl Access for Remote {
+    fn with<R: Send + 'static>(&self, action: impl FnOnce(&mut Library) -> R + Send + 'static) -> Result<R> {
+        let (tx, answer) = channel();
+        let action = move |library: &mut Library| {
+            let _ = tx.send(action(library));
+        };
+        let _ = self.core.send(Msg::Library(self.sign_in, Box::new(action)));
+        answer.recv().map_err(|_| Error::Cancelled) // Просьбу выбросили: вышли из аккаунта или закрыли программу.
+    }
 }
 
 pub fn start(paths: Paths, update: impl Fn(Update) + Send + 'static) -> Sender<Msg> {
@@ -260,8 +332,15 @@ impl Core {
         for file in files_in(&paths.cache()).into_iter().filter(|(p, ..)| p.extension().is_some_and(|e| e == "part")) {
             let _ = std::fs::remove_file(file.0);
         }
+        login::clean(&paths.root);
         let library = Library::load(&paths.library());
         let http = crate::youtube::http();
+        let account = library.account.as_ref().and_then(|_| Cookies::load(&paths.account())).map(|c| Arc::new(Account::new(http.clone(), c)));
+        if library.account.is_none() {
+            let _ = std::fs::remove_file(paths.account());
+        }
+        let push_at = (account.is_some() && !library.edits.is_empty()).then(Instant::now); // Не успели уйти в прошлый раз.
+        let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH + Duration::from_secs(library.synced_at)).unwrap_or_default();
         let tx = sender.clone();
         let audio = Audio::new(library.settings.volume, move |e| {
             let _ = tx.send(Msg::Done(Done::Audio(e)));
@@ -274,6 +353,9 @@ impl Core {
             similar_loading: false, similar_asked: None, waiting_similar: false, jam: 0, jam_loading: false, search: 0, page: Page::default(), search_view: SearchView::default(),
             open: None, remote: 0, remote_tracks: vec![], remote_loading: false, downloads: VecDeque::new(), downloading: None,
             tool_busy: false, tool_asked: false, waiting_tool: false, tool_version: None, dirty: None,
+            sign_in: 0, signing_in: false, syncing: false, sync_error: None, push_at, account_shown: Instant::now(),
+            sync_at: account.as_ref().map(|_| Instant::now() + if since > SYNC_FRESH { Duration::ZERO } else { SYNC_EVERY - since }),
+            account,
         }
     }
 
@@ -385,7 +467,7 @@ impl Core {
             }
             Msg::Like(track) => {
                 self.library.toggle_like(&track);
-                self.library_changed();
+                self.library_edited();
             }
             Msg::Search(query, filter) => self.start_search(query.trim().to_owned(), filter),
             Msg::SearchMore => {
@@ -407,19 +489,16 @@ impl Core {
                 if !title.trim().is_empty() {
                     self.library.create_playlist(&title, &tracks);
                     self.message(format!("Плейлист «{}» создан", title.trim()));
-                    self.library_changed();
+                    self.library_edited();
                 }
             }
             Msg::AddToPlaylist(id, tracks) => {
                 let added = self.library.add_to_playlist(id, &tracks);
                 self.message(if added > 0 { format!("Добавлено: {}", tracks_count(added)) } else { "Уже есть в плейлисте".into() });
-                self.library_changed();
+                self.library_edited();
             }
             Msg::DeletePlaylist(id) => {
-                self.library.playlists.retain(|p| p.id != id);
-                if self.open == Some(Shelf::Playlist(id)) {
-                    self.open = None;
-                }
+                self.library.delete_playlist(id);
                 self.library_changed();
             }
             Msg::RemoveFrom(shelf, track) => self.remove_from(shelf, &track),
@@ -454,6 +533,28 @@ impl Core {
                 let opened = std::fs::create_dir_all(&dir).and_then(|_| std::process::Command::new(program).arg(&dir).spawn());
                 if let Err(e) = opened {
                     self.message(format!("Папка не открылась: {e}"));
+                }
+            }
+            Msg::SignIn => {
+                if !std::mem::replace(&mut self.signing_in, true) {
+                    let (root, http, path) = (self.paths.root.clone(), self.http.clone(), self.paths.account());
+                    self.work(move || Done::SignedIn(sign_in(&root, http, &path)));
+                    self.show_account();
+                }
+            }
+            Msg::SignOut => {
+                match &self.account {
+                    Some(account) => account.forget(),
+                    None => drop(std::fs::remove_file(self.paths.account())),
+                }
+                self.library.forget_account();
+                self.connect(None);
+            }
+            Msg::Sync => self.sync(true),
+            Msg::Library(number, action) => {
+                if number == self.sign_in {
+                    action(&mut self.library);
+                    self.changed();
                 }
             }
             Msg::Done(done) => self.done(done),
@@ -581,6 +682,38 @@ impl Core {
                 self.tool_version = version;
                 self.show_tool();
             }
+            Done::SignedIn(result) => {
+                self.signing_in = false;
+                match result {
+                    Ok((account, name)) => {
+                        self.message(format!("Вход выполнен: {name}. Загружаю лайки и плейлисты"));
+                        self.library.account = Some(name);
+                        self.connect(Some(account));
+                    }
+                    Err(Error::Cancelled) => self.show_account(),
+                    Err(e) => {
+                        self.sync_error = Some(e);
+                        self.show_account();
+                    }
+                }
+            }
+            Done::Synced(number, full, result) if number == self.sign_in => {
+                self.syncing = false;
+                self.push_at = (result.is_ok() && !self.library.edits.is_empty()).then(|| Instant::now() + PUSH_AFTER);
+                match &result {
+                    Ok(()) if full => {
+                        self.library.synced_at = now();
+                        self.sync_at = Some(Instant::now() + SYNC_EVERY);
+                    }
+                    Ok(()) => {}
+                    Err(Error::SignedOut) => (self.account, self.sync_at) = (None, None),
+                    Err(_) => self.sync_at = Some(Instant::now() + SYNC_RETRY),
+                }
+                self.sync_error = result.err();
+                self.library_changed();
+                self.show_account();
+            }
+            Done::Synced(..) => {}
             Done::Radio(_, Err(e)) => self.message(e),
             Done::Jam(..) | Done::Search(..) | Done::SearchMore(..) | Done::LinkTrack(..) | Done::Remote(..) => {} // Уже попросили другое.
         }
@@ -849,13 +982,12 @@ impl Core {
 
     fn remove_from(&mut self, shelf: Shelf, track: &Track) {
         match shelf {
-            Shelf::Liked => self.library.liked.retain(|id| *id != track.id),
-            Shelf::Recent => self.library.history.retain(|id| *id != track.id),
-            Shelf::Playlist(id) => {
-                if let Some(playlist) = self.library.playlists.iter_mut().find(|p| p.id == id) {
-                    playlist.tracks.retain(|t| *t != track.id);
-                }
+            Shelf::Liked if self.library.is_liked(&track.id) => {
+                self.library.toggle_like(track);
             }
+            Shelf::Liked => return,
+            Shelf::Recent => self.library.history.retain(|id| *id != track.id),
+            Shelf::Playlist(id) => self.library.remove_from_playlist(id, &track.id),
             Shelf::Downloads => {
                 if let Some(path) = self.saved_path(&track.id) {
                     let current = self.library.queue.current().is_some_and(|t| t.id == track.id) && self.loaded;
@@ -870,6 +1002,36 @@ impl Core {
                 self.library.downloads.retain(|d| d.0 != track.id);
             }
             Shelf::Remote(_) => return,
+        }
+        self.library_edited();
+    }
+
+    // --- Аккаунт ---
+
+    /// Новый вход или выход: всё, что начато от имени прежнего, больше не считается.
+    fn connect(&mut self, account: Option<Account>) {
+        self.sign_in += 1;
+        self.account = account.map(Arc::new);
+        (self.syncing, self.sync_error, self.sync_at, self.push_at) = (false, None, None, None);
+        self.library_changed();
+        self.save();
+        self.sync(true);
+        self.show_account();
+    }
+
+    fn sync(&mut self, full: bool) {
+        let Some(account) = self.account.clone().filter(|_| !self.syncing) else { return };
+        self.syncing = true;
+        (self.sync_at, self.push_at) = (self.sync_at.filter(|_| !full), None);
+        let (remote, number) = (Remote { core: self.sender.clone(), sign_in: self.sign_in }, self.sign_in);
+        self.work(move || Done::Synced(number, full, sync::run(&account, &remote, full)));
+        self.show_account();
+    }
+
+    /// Правка, которую нужно отправить на YouTube.
+    fn library_edited(&mut self) {
+        if self.account.is_some() && !self.library.edits.is_empty() {
+            self.push_at.get_or_insert_with(|| Instant::now() + PUSH_AFTER);
         }
         self.library_changed();
     }
@@ -940,6 +1102,13 @@ impl Core {
                 }
             }
         }
+        let due = |at: Option<Instant>| at.is_some_and(|at| at <= Instant::now());
+        if !self.syncing && (due(self.sync_at) || due(self.push_at)) {
+            self.sync(due(self.sync_at));
+        }
+        if self.library.account.is_some() && self.account_shown.elapsed() > Duration::from_secs(60) {
+            self.show_account(); // «5 мин назад» само не обновится.
+        }
         if self.dirty.is_some_and(|since| since.elapsed() > Duration::from_secs(3)) {
             self.library.position = self.position();
             self.save();
@@ -990,6 +1159,7 @@ impl Core {
         self.show_home();
         self.show_playlists();
         self.show_tool();
+        self.show_account();
     }
 
     /// Сменился текущий трек или порядок: отметка «играет» есть в каждом списке.
@@ -1056,7 +1226,7 @@ impl Core {
     }
 
     fn show_playlists(&self) {
-        let list = self.library.playlists.iter().map(|p| (p.id, p.title.clone(), tracks_count(p.tracks.len())));
+        let list = self.library.playlists.iter().map(|p| PlaylistView { id: p.id, title: p.title.clone(), count: p.tracks.len().to_string(), shared: p.remote.is_some() });
         (self.update)(Update::Playlists(list.collect()));
     }
 
@@ -1079,7 +1249,8 @@ impl Core {
                 (Shelf::Downloads, count) => format!("{} · {}", tracks_count(count), self.downloads_dir().display()),
                 (_, count) => format!("{} · {length}", tracks_count(count)),
             };
-            Some(ShelfView { title, subtitle, rows: self.rows(tracks), loading: self.remote_loading, shelf })
+            let own = matches!(&shelf, Shelf::Playlist(id) if self.library.playlists.iter().any(|p| p.id == *id && p.remote.is_none()));
+            Some(ShelfView { own, title, subtitle, rows: self.rows(tracks), loading: self.remote_loading, shelf })
         });
         (self.update)(Update::Shelf(view));
     }
@@ -1094,6 +1265,21 @@ impl Core {
         (self.update)(Update::Search(view));
     }
 
+    fn show_account(&mut self) {
+        self.account_shown = Instant::now();
+        let name = self.library.account.clone().unwrap_or_default();
+        let expired = !name.is_empty() && self.account.is_none();
+        let note = match &self.sync_error {
+            _ if self.syncing => "Синхронизация…".into(),
+            Some(e) => e.to_string(),
+            None if name.is_empty() => String::new(),
+            None if expired => Error::SignedOut.to_string(),
+            None if self.library.synced_at == 0 => "Ещё не синхронизировано".into(),
+            None => format!("Синхронизировано {}", ago(now().saturating_sub(self.library.synced_at))),
+        };
+        (self.update)(Update::Account(AccountView { name, signing_in: self.signing_in, syncing: self.syncing, note, expired }));
+    }
+
     fn show_tool(&self) {
         let cache: u64 = [self.paths.cache(), self.paths.covers()].iter().flat_map(|d| files_in(d)).map(|f| f.1).sum();
         (self.update)(Update::Tool(ToolView {
@@ -1103,6 +1289,35 @@ impl Core {
             cache: format!("{} МБ", cache.div_ceil(1 << 20)),
             downloads: self.downloads_dir().display().to_string(),
         }));
+    }
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn ago(seconds: u64) -> String {
+    match seconds {
+        0..60 => "только что".into(),
+        60..3600 => format!("{} мин назад", seconds / 60),
+        3600..86400 => format!("{} ч назад", seconds / 3600),
+        _ => format!("{} дн. назад", seconds / 86400),
+    }
+}
+
+/// Ждёт, пока человек войдёт, и проверяет, что вход настоящий.
+fn sign_in(root: &Path, http: ureq::Agent, path: &Path) -> Result<(Account, String)> {
+    let mut cookies = Cookies::parse(&login::ask(root)?);
+    cookies.save_to(path)?;
+    let account = Account::new(http, cookies);
+    match account.name() {
+        Ok(name) => Ok((account, name)),
+        // Имя нужно только для показа. Если дело в сети, синхронизация скажет об этом и повторит.
+        Err(e) if e != Error::SignedOut => Ok((account, "Аккаунт YouTube".into())),
+        Err(e) => {
+            let _ = std::fs::remove_file(path);
+            Err(e)
+        }
     }
 }
 

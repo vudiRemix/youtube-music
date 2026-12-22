@@ -3,7 +3,7 @@ import "../../app/src/main/res/font/geologica_bold.ttf";
 
 export struct TrackItem { title: string, artist: string, time: string, cover: image, liked: bool, saved: int, current: bool, similar: bool }
 export struct TileItem { title: string, subtitle: string, cover: image }
-export struct PlaylistItem { id: int, title: string, count: string }
+export struct PlaylistItem { id: int, title: string, count: string, shared: bool }
 export struct MoodItem { label: string, hint: string, accent: color }
 export struct MenuInfo { title: string, saved: bool, remove: string }
 
@@ -78,6 +78,14 @@ export global Api {
     in property <string> cache;
     in property <string> downloads;
     in property <string> version;
+
+    // Аккаунт
+    /// Имя вошедшего, пусто: входа нет.
+    in property <string> account;
+    in property <string> account-note;
+    in property <bool> account-expired;
+    in property <bool> signing-in;
+    in property <bool> syncing;
 
     callback play(list: string, index: int);
     callback like(list: string, index: int);
@@ -470,6 +478,9 @@ export component App inherits Window {
     in-out property <string> toast;
     property <bool> naming;
     property <bool> confirming;
+    property <bool> leaving;
+    /// Выбирают плейлист для трека из меню.
+    property <bool> choosing;
     property <MenuInfo> menu;
 
     function show-menu(list: string, index: int, x: length, y: length) {
@@ -500,11 +511,7 @@ export component App inherits Window {
             MenuItem { title: "В конец очереди"; activated => { Api.menu-action("enqueue"); } }
             MenuItem { title: "Радио по треку"; activated => { Api.menu-action("radio"); } }
             MenuSeparator { }
-            Menu {
-                title: "Добавить в плейлист";
-                MenuItem { title: "Новый плейлист…"; activated => { root.naming = true; } }
-                for list in Api.playlists: MenuItem { title: list.title; activated => { Api.menu-playlist(list.id); } }
-            }
+            MenuItem { title: "Добавить в плейлист…"; activated => { root.choosing = true; } }
             if !root.menu.saved: MenuItem { title: "Скачать"; activated => { Api.menu-action("download"); } }
             if root.menu.remove != "": MenuItem { title: root.menu.remove; activated => { Api.menu-action("remove"); } }
         }
@@ -625,6 +632,16 @@ export component App inherits Window {
                             padding: 28px; spacing: 10px; alignment: start;
                             Text { text: "Настройки"; font-family: Theme.display; font-size: 28px; font-weight: 700; color: Theme.text; }
                             Rectangle { height: 8px; }
+                            Heading { text: Api.account == "" ? "Аккаунт" : "Аккаунт: " + Api.account; }
+                            if Api.account == "": Text { text: "После входа лайки и плейлисты будут общими с YouTube и с телефоном, если там тот же аккаунт. То, что уже есть здесь, тоже уйдёт в аккаунт. Программа неофициальная, Google может ограничить аккаунт: лучше взять не основной."; color: Theme.muted; wrap: word-wrap; }
+                            if Api.signing-in || Api.account-note != "": Text { text: Api.signing-in ? "Войдите в открывшемся окне. Если его не видно, посмотрите на панели задач." : Api.account-note; color: Theme.text; wrap: word-wrap; }
+                            HorizontalLayout {
+                                alignment: start; spacing: 8px;
+                                if Api.account == "" || Api.account-expired: PrimaryButton { icon: @image-url("icons/account.svg"); text: Api.signing-in ? "Жду входа…" : Api.account == "" ? "Войти в Google" : "Войти заново"; enabled: !Api.signing-in; clicked => { Api.control("sign-in"); } }
+                                if Api.account != "" && !Api.account-expired: PrimaryButton { icon: @image-url("icons/sync.svg"); text: "Синхронизировать"; outlined: true; enabled: !Api.syncing; clicked => { Api.control("sync"); } }
+                                if Api.account != "": PrimaryButton { icon: @image-url("icons/close.svg"); text: "Выйти"; outlined: true; clicked => { root.leaving = true; } }
+                            }
+                            Rectangle { height: 10px; }
                             Heading { text: "Звук с YouTube"; }
                             Text { text: Api.tool-busy ? "Скачиваю yt-dlp с GitHub…" : Api.tool-installed ? "yt-dlp " + Api.tool-version + " установлен. Обновляется сам раз в неделю." : "Нужна бесплатная программа yt-dlp: она находит звук по ссылке на видео."; color: Theme.muted; wrap: word-wrap; }
                             HorizontalLayout { alignment: start; PrimaryButton { icon: @image-url("icons/sync.svg"); text: Api.tool-installed ? "Обновить сейчас" : "Установить"; outlined: Api.tool-installed; enabled: !Api.tool-busy; clicked => { Api.control("install"); } } }
@@ -738,6 +755,32 @@ export component App inherits Window {
             alignment: end; spacing: 8px;
             PrimaryButton { icon: @image-url("icons/close.svg"); text: "Оставить"; outlined: true; clicked => { root.confirming = false; } }
             PrimaryButton { icon: @image-url("icons/delete.svg"); text: "Удалить"; clicked => { root.confirming = false; Api.shelf-action("delete"); } }
+        }
+    }
+
+    if root.leaving: Dialog {
+        title: "Выйти из аккаунта?";
+        dismissed => { root.leaving = false; }
+        Text { text: "Плейлисты аккаунта пропадут из программы, но останутся на YouTube. Лайки и скачанные треки сохранятся."; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end; spacing: 8px;
+            PrimaryButton { icon: @image-url("icons/back.svg"); text: "Остаться"; outlined: true; clicked => { root.leaving = false; } }
+            PrimaryButton { icon: @image-url("icons/close.svg"); text: "Выйти"; clicked => { root.leaving = false; Api.control("sign-out"); } }
+        }
+    }
+
+    if root.choosing: Dialog {
+        title: "Добавить в плейлист";
+        dismissed => { root.choosing = false; }
+        NavItem { icon: @image-url("icons/add.svg"); text: "Новый плейлист"; clicked => { root.choosing = false; root.naming = true; } }
+        // Список сам прокручивается, когда плейлистов много.
+        if Api.playlists.length > 0: ListView {
+            height: min(Api.playlists.length * 40px, root.height - 320px);
+            for list in Api.playlists: NavItem { icon: @image-url("icons/library.svg"); text: list.title; hint: list.count; clicked => { root.choosing = false; Api.menu-playlist(list.id); } }
+        }
+        HorizontalLayout {
+            alignment: end;
+            PrimaryButton { icon: @image-url("icons/close.svg"); text: "Отмена"; outlined: true; clicked => { root.choosing = false; } }
         }
     }
 

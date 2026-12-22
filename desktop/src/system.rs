@@ -1,4 +1,4 @@
-//! Медиаклавиши и карточка трека в Windows. На других системах их пока нет.
+//! То, что умеет только Windows: медиаклавиши, карточка трека и шифрование данных входа.
 
 #[cfg(windows)]
 mod imp {
@@ -59,6 +59,45 @@ mod imp {
     }
 }
 
+/// Расшифровать сможет только этот же пользователь на этом же компьютере.
+#[cfg(windows)]
+mod secret {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData};
+
+    fn call(data: &[u8], action: impl FnOnce(&CRYPT_INTEGER_BLOB, &mut CRYPT_INTEGER_BLOB) -> windows::core::Result<()>) -> Option<Vec<u8>> {
+        let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr().cast_mut() };
+        let mut output = CRYPT_INTEGER_BLOB::default();
+        action(&input, &mut output).ok()?;
+        // Windows отдаёт свою память: копируем и возвращаем ей.
+        unsafe {
+            let bytes = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+            LocalFree(Some(HLOCAL(output.pbData.cast())));
+            Some(bytes)
+        }
+    }
+
+    pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+        call(data, |input, output| unsafe { CryptProtectData(input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, output) })
+    }
+
+    pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+        call(data, |input, output| unsafe { CryptUnprotectData(input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, output) })
+    }
+}
+
+/// Вход пока есть только в Windows, на других системах шифровать нечего.
+#[cfg(not(windows))]
+mod secret {
+    pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+        Some(data.to_vec())
+    }
+
+    pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+        Some(data.to_vec())
+    }
+}
+
 #[cfg(not(windows))]
 mod imp {
     use crate::core::{Msg, PlayerView};
@@ -75,3 +114,4 @@ mod imp {
 }
 
 pub use imp::MediaKeys;
+pub use secret::{protect, unprotect};

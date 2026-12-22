@@ -268,7 +268,7 @@ fn all<'a>(value: &'a Value, key: &str) -> Vec<&'a Value> {
     found
 }
 
-fn first<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+pub fn first<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     match value {
         Value::Object(map) => map.get(key).or_else(|| map.values().find_map(|v| first(v, key))),
         Value::Array(list) => list.iter().find_map(|v| first(v, key)),
@@ -276,7 +276,7 @@ fn first<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     }
 }
 
-fn text(value: &Value) -> String {
+pub fn text(value: &Value) -> String {
     if let Some(s) = value["simpleText"].as_str().or_else(|| value["content"].as_str()) {
         return s.to_owned();
     }
@@ -289,7 +289,7 @@ fn square_thumb(value: &Value) -> Option<String> {
     url.contains("googleusercontent.com").then(|| url.to_owned())
 }
 
-fn parse_tracks(json: &Value) -> Vec<Track> {
+pub fn parse_tracks(json: &Value) -> Vec<Track> {
     let mut tracks: Vec<Track> = vec![];
     tracks.extend(all(json, "musicResponsiveListItemRenderer").into_iter().filter_map(parse_song));
     tracks.extend(all(json, "videoRenderer").into_iter().filter_map(parse_video));
@@ -341,7 +341,7 @@ fn parse_lockup_video(v: &Value) -> Option<Track> {
     })
 }
 
-fn parse_collections(json: &Value) -> Vec<Collection> {
+pub fn parse_collections(json: &Value) -> Vec<Collection> {
     let lockups = all(json, "lockupViewModel").into_iter().filter(|v| v["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST").filter_map(|v| {
         let meta = &v["metadata"]["lockupMetadataViewModel"];
         let badge = all(&v["contentImage"], "thumbnailBadgeViewModel").into_iter().find_map(|b| number(b["text"].as_str()?));
@@ -363,9 +363,13 @@ fn number(text: &str) -> Option<i64> {
 
 fn next_token(json: &Value) -> Option<String> {
     let music = first(json, "nextContinuationData").and_then(|c| c["continuation"].as_str());
-    // Такие же команды есть у кнопок-фильтров, поэтому берём только из конца списка.
-    let main = || ["continuationItemRenderer", "continuationItemViewModel"].iter().find_map(|k| first(first(json, k)?, "token")?.as_str());
-    music.or_else(main).map(str::to_owned)
+    music.map(str::to_owned).or_else(|| next_page(json))
+}
+
+/// Такие же команды есть у кнопок-фильтров, поэтому берём только из конца списка.
+pub fn next_page(json: &Value) -> Option<String> {
+    let token = ["continuationItemRenderer", "continuationItemViewModel"].iter().find_map(|k| first(first(json, k)?, "token")?.as_str());
+    token.map(str::to_owned)
 }
 
 fn parse_kinds(json: &Value) -> Vec<(String, Kind)> {

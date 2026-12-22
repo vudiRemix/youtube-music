@@ -281,6 +281,9 @@ impl Window {
             "install" => Msg::InstallTool,
             "clear" => Msg::ClearCache,
             "folder" => Msg::OpenFolder,
+            "sign-in" => Msg::SignIn,
+            "sign-out" => Msg::SignOut,
+            "sync" => Msg::Sync,
             "like" => match self.state.borrow().player.track.clone() {
                 Some(track) => Msg::Like(track),
                 None => return,
@@ -388,7 +391,7 @@ impl Window {
                 }
             }
             Update::Playlists(list) => {
-                let list = list.into_iter().map(|(id, title, count)| PlaylistItem { id: id as i32, title: title.into(), count: count.into() });
+                let list = list.into_iter().map(|p| PlaylistItem { id: p.id as i32, title: p.title.into(), count: p.count.into(), shared: p.shared });
                 self.state.borrow().playlists.set_vec(list.collect::<Vec<_>>());
             }
             Update::Shelf(view) => self.show_shelf(view),
@@ -418,6 +421,13 @@ impl Window {
                 api.set_tool_version(view.version.into());
                 api.set_cache(view.cache.into());
                 api.set_downloads(view.downloads.into());
+            }
+            Update::Account(view) => {
+                api.set_account(view.name.into());
+                api.set_account_note(view.note.into());
+                api.set_signing_in(view.signing_in);
+                api.set_syncing(view.syncing);
+                api.set_account_expired(view.expired);
             }
             Update::AskTool => self.app.set_ask_tool(true),
             Update::Message(text) => {
@@ -450,7 +460,7 @@ impl Window {
         api.set_shelf_subtitle(view.subtitle.as_str().into());
         api.set_shelf_loading(view.loading);
         api.set_shelf_remote(matches!(view.shelf, Shelf::Remote(_)));
-        api.set_shelf_own(matches!(view.shelf, Shelf::Playlist(_)));
+        api.set_shelf_own(view.own);
         api.set_shelf_key(match &view.shelf {
             Shelf::Liked => "liked".into(),
             Shelf::Downloads => "downloads".into(),
